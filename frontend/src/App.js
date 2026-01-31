@@ -4,14 +4,13 @@ import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import DashboardLayout from './components/DashboardLayout';
 import Login from './pages/Login';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import Companies from './pages/Companies';
 import Users from './pages/Users';
 import Artikli from './pages/Artikli';
 import Partneri from './pages/Partneri';
 import OrganizacioneJedinice from './pages/OrganizacioneJedinice';
+import Settings from './pages/Settings';
 import './App.css';
 
 function App() {
