@@ -113,6 +113,36 @@ const Users = () => {
     setError('');
   };
 
+  const handleSetPassword = (user) => {
+    setSelectedUser(user);
+    setNewPassword('');
+    setShowPasswordModal(true);
+  };
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (newPassword.length < 6) {
+      setError('Lozinka mora imati najmanje 6 karaktera');
+      return;
+    }
+
+    try {
+      await api.put(`/users/${selectedUser.id}/set-password`, null, {
+        params: {
+          new_password: newPassword
+        }
+      });
+      alert(`Lozinka uspešno postavljena za korisnika ${selectedUser.email}`);
+      setShowPasswordModal(false);
+      setSelectedUser(null);
+      setNewPassword('');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Greška pri postavljanju lozinke');
+    }
+  };
+
   const getCompanyName = (companyId) => {
     const company = companies.find(c => c.id === companyId);
     return company ? company.name : 'N/A';
