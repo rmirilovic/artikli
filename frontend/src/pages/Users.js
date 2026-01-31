@@ -210,6 +210,13 @@ const Users = () => {
                   {user.id !== currentUser.id && (
                     <>
                       <button
+                        onClick={() => handleSetPassword(user)}
+                        className="text-purple-600 hover:text-purple-900 mr-4"
+                        data-testid={`set-password-${user.id}`}
+                      >
+                        Postavi lozinku
+                      </button>
+                      <button
                         onClick={() => handleEdit(user)}
                         className="text-blue-600 hover:text-blue-900 mr-4"
                         data-testid={`edit-user-${user.id}`}
