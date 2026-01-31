@@ -166,11 +166,10 @@ Ili jednostavno idite na: **http://localhost:3000/login** i koristite testne kre
 
 ### Autentifikacija
 ```
-POST   /api/auth/register         - Registracija (SuperAdmin kreira firme/admins)
-POST   /api/auth/login            - Prijava
-POST   /api/auth/forgot-password  - Zahtev za reset lozinke
-POST   /api/auth/reset-password   - Reset lozinke sa tokenom
-GET    /api/auth/me               - Trenutni korisnik
+POST   /api/auth/register          - Registracija (SuperAdmin kreira firme/admins)
+POST   /api/auth/login             - Prijava
+POST   /api/auth/change-password   - Promena sopstvene lozinke
+GET    /api/auth/me                - Trenutni korisnik
 ```
 
 ### Firme (SuperAdmin only)
