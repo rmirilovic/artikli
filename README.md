@@ -47,6 +47,38 @@ Kompletan ERP sistem za upravljanje firmom, prilagođen za Republiku Srbiju.
 - ✅ Responsive tabele
 - ✅ Multi-tenant (svaka firma vidi samo svoje podatke)
 
+## 🔐 Upravljanje lozinkama
+
+### Promena sopstvene lozinke
+Svaki korisnik može promeniti svoju lozinku kroz:
+1. **Podešavanja** → **Promena lozinke**
+2. Unesite staru lozinku
+3. Unesite novu lozinku (minimum 6 karaktera)
+4. Potvrdite novu lozinku
+
+### Zaboravljena lozinka - Hijerarhijski pristup
+
+**Ako korisnik zaboravi lozinku:**
+- Obrati se **administratoru firme** ili **Super Admin-u**
+- Admin mu postavlja novu lozinku i javlja mu je na siguran način
+
+**Ako Company Admin zaboravi lozinku:**
+- Obrati se **drugom administratoru iste firme** ili **Super Admin-u**
+- Drugi admin mu postavlja novu lozinku
+
+**Ako Super Admin zaboravi lozinku:**
+- Obrati se **programeru/developeru** koji ima direktan pristup bazi
+- Developer resetuje lozinku direktno
+
+### Admin postavlja lozinku korisniku
+1. Idi na **Korisnici**
+2. Pronađi korisnika
+3. Klikni **"Postavi lozinku"**
+4. Unesi novu lozinku (minimum 6 karaktera)
+5. **Zabeležite lozinku** i javite korisniku na siguran način (email, SMS, lično)
+
+---
+
 ## 📋 Kako koristiti sistem
 
 ### 1. Prvi put - Kreiranje Super Admin naloga
