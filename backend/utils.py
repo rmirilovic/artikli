@@ -1,0 +1,178 @@
+import io
+import json
+from typing import List, Any
+import pandas as pd
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Alignment
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib import colors
+from reportlab.lib.units import cm
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from datetime import datetime
+
+
+def export_to_excel(data: List[dict], filename: str = "export.xlsx") -> io.BytesIO:
+    """Export data to Excel format"""
+    output = io.BytesIO()
+    
+    # Create workbook
+    wb = Workbook()
+    ws = wb.active
+    
+    if not data:
+        wb.save(output)
+        output.seek(0)
+        return output
+    
+    # Get headers from first record
+    headers = list(data[0].keys())
+    
+    # Style for header
+    header_fill = PatternFill(start_color="4F81BD", end_color="4F81BD", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF")
+    
+    # Write headers
+    for col_idx, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col_idx, value=header)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+    
+    # Write data
+    for row_idx, record in enumerate(data, 2):
+        for col_idx, header in enumerate(headers, 1):
+            value = record.get(header)
+            
+            # Handle datetime serialization
+            if isinstance(value, datetime):
+                value = value.strftime("%d.%m.%Y %H:%M:%S")
+            
+            ws.cell(row=row_idx, column=col_idx, value=value)
+    
+    # Auto-adjust column widths
+    for column in ws.columns:
+        max_length = 0
+        column_letter = column[0].column_letter
+        for cell in column:
+            try:
+                if len(str(cell.value)) > max_length:
+                    max_length = len(str(cell.value))
+            except:
+                pass
+        adjusted_width = min(max_length + 2, 50)
+        ws.column_dimensions[column_letter].width = adjusted_width
+    
+    wb.save(output)
+    output.seek(0)
+    return output
+
+
+def export_to_json(data: List[dict]) -> str:
+    """Export data to JSON format"""
+    # Handle datetime serialization
+    def default_serializer(obj):
+        if isinstance(obj, datetime):
+            return obj.isoformat()
+        raise TypeError(f"Type {type(obj)} not serializable")
+    
+    return json.dumps(data, indent=2, ensure_ascii=False, default=default_serializer)
+
+
+def export_to_pdf(data: List[dict], title: str = "Izveštaj", filename: str = "export.pdf") -> io.BytesIO:
+    """Export data to PDF format"""
+    output = io.BytesIO()
+    
+    # Create PDF document
+    doc = SimpleDocTemplate(
+        output,
+        pagesize=landscape(A4),
+        rightMargin=1*cm,
+        leftMargin=1*cm,
+        topMargin=2*cm,
+        bottomMargin=2*cm
+    )
+    
+    elements = []
+    styles = getSampleStyleSheet()
+    
+    # Title
+    title_style = ParagraphStyle(
+        'CustomTitle',
+        parent=styles['Heading1'],
+        fontSize=16,
+        textColor=colors.HexColor('#1a1a1a'),
+        spaceAfter=20,
+        alignment=TA_CENTER
+    )
+    elements.append(Paragraph(title, title_style))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    if not data:
+        elements.append(Paragraph("Nema podataka za prikaz", styles['Normal']))
+        doc.build(elements)
+        output.seek(0)
+        return output
+    
+    # Prepare table data
+    headers = list(data[0].keys())
+    table_data = [headers]
+    
+    for record in data:
+        row = []
+        for header in headers:
+            value = record.get(header, "")
+            if isinstance(value, datetime):
+                value = value.strftime("%d.%m.%Y %H:%M:%S")
+            elif isinstance(value, float):
+                value = f"{value:.2f}"
+            row.append(str(value))
+        table_data.append(row)
+    
+    # Create table
+    table = Table(table_data)
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#4F81BD')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+        ('GRID', (0, 0), (-1, -1), 1, colors.black),
+        ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 1), (-1, -1), 8),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.lightgrey]),
+    ]))
+    
+    elements.append(table)
+    
+    # Add footer with date
+    elements.append(Spacer(1, 1*cm))
+    footer_text = f"Generisano: {datetime.now().strftime('%d.%m.%Y %H:%M:%S')}"
+    footer_style = ParagraphStyle(
+        'Footer',
+        parent=styles['Normal'],
+        fontSize=8,
+        textColor=colors.grey,
+        alignment=TA_CENTER
+    )
+    elements.append(Paragraph(footer_text, footer_style))
+    
+    doc.build(elements)
+    output.seek(0)
+    return output
+
+
+def import_from_excel(file_content: bytes) -> List[dict]:
+    """Import data from Excel file"""
+    df = pd.read_excel(io.BytesIO(file_content))
+    return df.to_dict('records')
+
+
+def import_from_json(file_content: str) -> List[dict]:
+    """Import data from JSON file"""
+    return json.loads(file_content)
