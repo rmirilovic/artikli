@@ -179,74 +179,76 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     return UserResponse(**user_dict)
 
 
-@api_router.post("/auth/forgot-password")
-async def forgot_password(request: ForgotPasswordRequest):
-    """Request password reset"""
-    user_dict = await get_user_by_email(request.email)
+@api_router.post("/auth/change-password")
+async def change_password(
+    old_password: str,
+    new_password: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Change own password"""
+    # Get user
+    user_dict = await get_user_by_id(current_user['sub'])
     if not user_dict:
-        # Don't reveal if email exists
-        return {"message": "Ako email postoji u sistemu, poslaćemo vam link za resetovanje lozinke"}
-    
-    # Create reset token
-    reset_token = PasswordResetToken(
-        user_id=user_dict['id'],
-        expires_at=datetime.now(timezone.utc) + timedelta(hours=1)
-    )
-    
-    token_dict = reset_token.model_dump()
-    token_dict['expires_at'] = token_dict['expires_at'].isoformat()
-    token_dict['created_at'] = token_dict['created_at'].isoformat()
-    
-    await db.password_reset_tokens.insert_one(token_dict)
-    
-    # Mock email sending - print to console
-    reset_link = f"http://localhost:3000/reset-password?token={reset_token.token}"
-    logger.info(f"=== PASSWORD RESET LINK ===")
-    logger.info(f"Email: {request.email}")
-    logger.info(f"Link: {reset_link}")
-    logger.info(f"Token ističe za 1 sat")
-    logger.info(f"===========================")
-    
-    return {"message": "Ako email postoji u sistemu, poslaćemo vam link za resetovanje lozinke"}
-
-
-@api_router.post("/auth/reset-password")
-async def reset_password(request: ResetPasswordRequest):
-    """Reset password with token"""
-    # Find token
-    token_dict = await db.password_reset_tokens.find_one(
-        {"token": request.token, "used": False},
-        {"_id": 0}
-    )
-    
-    if not token_dict:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Neispravan ili istekao token"
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Korisnik nije pronađen"
         )
     
-    # Check if token expired
-    expires_at = datetime.fromisoformat(token_dict['expires_at'])
-    if expires_at < datetime.now(timezone.utc):
+    # Verify old password
+    if not verify_password(old_password, user_dict['password_hash']):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Token je istekao"
+            detail="Neispravna stara lozinka"
         )
     
     # Update password
-    password_hash = get_password_hash(request.new_password)
+    password_hash = get_password_hash(new_password)
     await db.users.update_one(
-        {"id": token_dict['user_id']},
+        {"id": current_user['sub']},
         {"$set": {"password_hash": password_hash}}
     )
     
-    # Mark token as used
-    await db.password_reset_tokens.update_one(
-        {"token": request.token},
-        {"$set": {"used": True}}
+    return {"message": "Lozinka uspešno promenjena"}
+
+
+@api_router.put("/users/{user_id}/set-password")
+async def set_user_password(
+    user_id: str,
+    new_password: str,
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Admin sets password for a user"""
+    # Get target user
+    target_user = await get_user_by_id(user_id)
+    if not target_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Korisnik nije pronađen"
+        )
+    
+    # Company admin can only set password for users in their company
+    if current_user['role'] == "COMPANY_ADMIN":
+        if target_user['company_id'] != current_user['company_id']:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Nemate dozvolu za postavljanje lozinke ovom korisniku"
+            )
+    
+    # Cannot set password for yourself (use change-password instead)
+    if user_id == current_user['sub']:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Koristite opciju 'Promena lozinke' za promenu sopstvene lozinke"
+        )
+    
+    # Update password
+    password_hash = get_password_hash(new_password)
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"password_hash": password_hash}}
     )
     
-    return {"message": "Lozinka uspešno promenjena"}
+    return {"message": "Lozinka uspešno postavljena"}
 
 
 # ==================== COMPANY ENDPOINTS ====================
