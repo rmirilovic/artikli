@@ -183,11 +183,12 @@ DELETE /api/companies/:id         - Brisanje firme
 
 ### Korisnici
 ```
-POST   /api/users                 - Kreiranje korisnika
-GET    /api/users                 - Lista korisnika (filtrirano po firmi)
-GET    /api/users/:id             - Detalji korisnika
-PUT    /api/users/:id             - Ažuriranje korisnika
-DELETE /api/users/:id             - Brisanje korisnika
+POST   /api/users                      - Kreiranje korisnika
+GET    /api/users                      - Lista korisnika (filtrirano po firmi)
+GET    /api/users/:id                  - Detalji korisnika
+PUT    /api/users/:id                  - Ažuriranje korisnika
+DELETE /api/users/:id                  - Brisanje korisnika
+PUT    /api/users/:id/set-password     - Admin postavlja lozinku korisniku
 ```
 
 ### Artikli
