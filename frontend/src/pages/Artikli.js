@@ -1,0 +1,353 @@
+import React, { useState, useEffect } from 'react';
+import api from '../utils/api';
+
+const Artikli = () => {
+  const [artikli, setArtikli] = useState([]);
+  const [filteredArtikli, setFilteredArtikli] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [editingArtikal, setEditingArtikal] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [formData, setFormData] = useState({
+    sifra: '',
+    naziv: '',
+    jedinica_mere: 'kom',
+    cena: '',
+    opis: '',
+    klasifikacija: ''
+  });
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetchArtikli();
+  }, []);
+
+  useEffect(() => {
+    if (searchTerm) {
+      const filtered = artikli.filter(a =>
+        a.naziv.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        a.sifra.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+      setFilteredArtikli(filtered);
+    } else {
+      setFilteredArtikli(artikli);
+    }
+  }, [searchTerm, artikli]);
+
+  const fetchArtikli = async () => {
+    try {
+      const response = await api.get('/artikli');
+      setArtikli(response.data);
+      setFilteredArtikli(response.data);
+    } catch (err) {
+      setError('Greška pri učitavanju artikala');
+    }
+    setLoading(false);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    const dataToSend = {
+      ...formData,
+      cena: parseFloat(formData.cena) || 0
+    };
+
+    try {
+      if (editingArtikal) {
+        await api.put(`/artikli/${editingArtikal.id}`, dataToSend);
+      } else {
+        await api.post('/artikli', dataToSend);
+      }
+      setShowModal(false);
+      resetForm();
+      fetchArtikli();
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Greška pri čuvanju artikla');
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Da li ste sigurni da želite obrisati ovaj artikal?')) return;
+
+    try {
+      await api.delete(`/artikli/${id}`);
+      fetchArtikli();
+    } catch (err) {
+      alert(err.response?.data?.detail || 'Greška pri brisanju artikla');
+    }
+  };
+
+  const handleEdit = (artikal) => {
+    setEditingArtikal(artikal);
+    setFormData({
+      sifra: artikal.sifra,
+      naziv: artikal.naziv,
+      jedinica_mere: artikal.jedinica_mere,
+      cena: artikal.cena.toString(),
+      opis: artikal.opis || '',
+      klasifikacija: artikal.klasifikacija || ''
+    });
+    setShowModal(true);
+  };
+
+  const resetForm = () => {
+    setFormData({
+      sifra: '',
+      naziv: '',
+      jedinica_mere: 'kom',
+      cena: '',
+      opis: '',
+      klasifikacija: ''
+    });
+    setEditingArtikal(null);
+    setError('');
+  };
+
+  const handleExport = async (format) => {
+    try {
+      const response = await api.get(`/artikli/export/${format}`, {
+        responseType: format === 'json' ? 'text' : 'blob'
+      });
+
+      if (format === 'json') {
+        const blob = new Blob([response.data], { type: 'application/json' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `artikli.json`;
+        a.click();
+      } else {
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `artikli.${format}`;
+        a.click();
+      }
+    } catch (err) {
+      alert('Greška pri eksportovanju podataka');
+    }
+  };
+
+  if (loading) {
+    return <div>Učitavanje...</div>;
+  }
+
+  return (
+    <div data-testid="artikli-page">
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-3xl font-bold text-gray-900">Šifarnik artikala</h2>
+        <div className="flex space-x-2">
+          <button
+            onClick={() => handleExport('excel')}
+            className="bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 text-sm"
+            data-testid="export-excel-button"
+          >
+            📊 Excel
+          </button>
+          <button
+            onClick={() => handleExport('json')}
+            className="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700 text-sm"
+            data-testid="export-json-button"
+          >
+            📄 JSON
+          </button>
+          <button
+            onClick={() => handleExport('pdf')}
+            className="bg-red-600 text-white px-3 py-2 rounded hover:bg-red-700 text-sm"
+            data-testid="export-pdf-button"
+          >
+            📕 PDF
+          </button>
+          <button
+            onClick={() => setShowModal(true)}
+            className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+            data-testid="add-artikal-button"
+          >
+            + Dodaj artikal
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white shadow rounded-lg p-4 mb-4">
+        <input
+          type="text"
+          placeholder="Pretraži po nazivu ili šifri..."
+          className="w-full border border-gray-300 rounded px-4 py-2"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          data-testid="search-input"
+        />
+      </div>
+
+      <div className="bg-white shadow rounded-lg overflow-hidden">
+        <table className="min-w-full divide-y divide-gray-200" data-testid="artikli-table">
+          <thead className="bg-gray-50">
+            <tr>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Šifra</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Naziv</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">JM</th>
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Cena (RSD)</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Klasifikacija</th>
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Akcije</th>
+            </tr>
+          </thead>
+          <tbody className="bg-white divide-y divide-gray-200">
+            {filteredArtikli.length === 0 ? (
+              <tr>
+                <td colSpan="6" className="px-6 py-4 text-center text-gray-500">
+                  Nema artikala
+                </td>
+              </tr>
+            ) : (
+              filteredArtikli.map((artikal) => (
+                <tr key={artikal.id}>
+                  <td className="px-6 py-4 whitespace-nowrap font-medium">{artikal.sifra}</td>
+                  <td className="px-6 py-4">{artikal.naziv}</td>
+                  <td className="px-6 py-4 whitespace-nowrap">{artikal.jedinica_mere}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right">{artikal.cena.toFixed(2)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap">{artikal.klasifikacija || '-'}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
+                    <button
+                      onClick={() => handleEdit(artikal)}
+                      className="text-blue-600 hover:text-blue-900 mr-4"
+                      data-testid={`edit-artikal-${artikal.id}`}
+                    >
+                      Izmeni
+                    </button>
+                    <button
+                      onClick={() => handleDelete(artikal.id)}
+                      className="text-red-600 hover:text-red-900"
+                      data-testid={`delete-artikal-${artikal.id}`}
+                    >
+                      Obriši
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Modal */}
+      {showModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-8 max-w-md w-full" data-testid="artikal-modal">
+            <h3 className="text-xl font-bold mb-4">
+              {editingArtikal ? 'Izmeni artikal' : 'Dodaj novi artikal'}
+            </h3>
+            {error && (
+              <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                {error}
+              </div>
+            )}
+            <form onSubmit={handleSubmit}>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Šifra *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full border border-gray-300 rounded px-3 py-2"
+                    value={formData.sifra}
+                    onChange={(e) => setFormData({ ...formData, sifra: e.target.value })}
+                    data-testid="artikal-sifra-input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Naziv *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full border border-gray-300 rounded px-3 py-2"
+                    value={formData.naziv}
+                    onChange={(e) => setFormData({ ...formData, naziv: e.target.value })}
+                    data-testid="artikal-naziv-input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Jedinica mere *
+                  </label>
+                  <select
+                    required
+                    className="w-full border border-gray-300 rounded px-3 py-2"
+                    value={formData.jedinica_mere}
+                    onChange={(e) => setFormData({ ...formData, jedinica_mere: e.target.value })}
+                  >
+                    <option value="kom">kom (komad)</option>
+                    <option value="kg">kg (kilogram)</option>
+                    <option value="l">l (litar)</option>
+                    <option value="m">m (metar)</option>
+                    <option value="m2">m² (kvadratni metar)</option>
+                    <option value="m3">m³ (kubni metar)</option>
+                    <option value="t">t (tona)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Cena (RSD) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    className="w-full border border-gray-300 rounded px-3 py-2"
+                    value={formData.cena}
+                    onChange={(e) => setFormData({ ...formData, cena: e.target.value })}
+                    data-testid="artikal-cena-input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Klasifikacija</label>
+                  <input
+                    type="text"
+                    className="w-full border border-gray-300 rounded px-3 py-2"
+                    value={formData.klasifikacija}
+                    onChange={(e) => setFormData({ ...formData, klasifikacija: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Opis</label>
+                  <textarea
+                    className="w-full border border-gray-300 rounded px-3 py-2"
+                    rows="3"
+                    value={formData.opis}
+                    onChange={(e) => setFormData({ ...formData, opis: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="mt-6 flex justify-end space-x-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowModal(false);
+                    resetForm();
+                  }}
+                  className="px-4 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50"
+                >
+                  Otkaži
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                  data-testid="save-artikal-button"
+                >
+                  Sačuvaj
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Artikli;
