@@ -1,15 +1,31 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, status
+from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
+from typing import List, Optional
+from datetime import datetime, timedelta, timezone
 
+from models import (
+    Company, CompanyCreate, CompanyUpdate,
+    User, UserCreate, UserUpdate, UserResponse,
+    LoginRequest, LoginResponse,
+    PasswordResetToken, ForgotPasswordRequest, ResetPasswordRequest,
+    Artikal, ArtikalCreate, ArtikalUpdate,
+    PoslovniPartner, PoslovniPartnerCreate, PoslovniPartnerUpdate,
+    OrganizacionaJedinica, OrganizacionaJedinicaCreate, OrganizacionaJedinicaUpdate
+)
+from auth import (
+    get_password_hash, verify_password, create_access_token,
+    get_current_user, require_role, require_same_company
+)
+from utils import (
+    export_to_excel, export_to_json, export_to_pdf,
+    import_from_excel, import_from_json
+)
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,56 +35,1162 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# Create the main app
+app = FastAPI(title="Mini ERP API")
 
-# Create a router with the /api prefix
+# Create router with /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+
+# ==================== HELPER FUNCTIONS ====================
+
+async def get_user_by_email(email: str) -> Optional[dict]:
+    """Get user by email"""
+    return await db.users.find_one({"email": email}, {"_id": 0})
+
+
+async def get_user_by_id(user_id: str) -> Optional[dict]:
+    """Get user by ID"""
+    return await db.users.find_one({"id": user_id}, {"_id": 0})
+
+
+async def get_company_by_id(company_id: str) -> Optional[dict]:
+    """Get company by ID"""
+    return await db.companies.find_one({"id": company_id}, {"_id": 0})
+
+
+# ==================== AUTH ENDPOINTS ====================
+
+@api_router.post("/auth/register", response_model=LoginResponse)
+async def register(user_data: UserCreate):
+    """Register new user - only SuperAdmin can create companies and first admin"""
+    # Check if email already exists
+    existing_user = await get_user_by_email(user_data.email)
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email već postoji u sistemu"
+        )
     
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+    # Hash password
+    password_hash = get_password_hash(user_data.password)
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
+    # Create user
+    user = User(
+        email=user_data.email,
+        password_hash=password_hash,
+        company_id=user_data.company_id,
+        role=user_data.role,
+        first_name=user_data.first_name,
+        last_name=user_data.last_name
+    )
     
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    user_dict = user.model_dump()
+    user_dict['created_at'] = user_dict['created_at'].isoformat()
+    
+    await db.users.insert_one(user_dict)
+    
+    # Create access token
+    access_token = create_access_token(
+        data={
+            "sub": user.id,
+            "email": user.email,
+            "role": user.role,
+            "company_id": user.company_id
+        }
+    )
+    
+    user_response = UserResponse(**user.model_dump())
+    
+    return LoginResponse(
+        access_token=access_token,
+        user=user_response
+    )
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
 
-# Include the router in the main app
+@api_router.post("/auth/login", response_model=LoginResponse)
+async def login(login_data: LoginRequest):
+    """Login user"""
+    # Find user
+    user_dict = await get_user_by_email(login_data.email)
+    if not user_dict:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Neispravna email adresa ili lozinka"
+        )
+    
+    # Verify password
+    if not verify_password(login_data.password, user_dict['password_hash']):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Neispravna email adresa ili lozinka"
+        )
+    
+    # Check if user is active
+    if not user_dict.get('is_active', True):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nalog je deaktiviran"
+        )
+    
+    # Create access token
+    access_token = create_access_token(
+        data={
+            "sub": user_dict['id'],
+            "email": user_dict['email'],
+            "role": user_dict['role'],
+            "company_id": user_dict.get('company_id')
+        }
+    )
+    
+    # Parse datetime
+    if isinstance(user_dict['created_at'], str):
+        user_dict['created_at'] = datetime.fromisoformat(user_dict['created_at'])
+    
+    user_response = UserResponse(**user_dict)
+    
+    return LoginResponse(
+        access_token=access_token,
+        user=user_response
+    )
+
+
+@api_router.get("/auth/me", response_model=UserResponse)
+async def get_me(current_user: dict = Depends(get_current_user)):
+    """Get current user info"""
+    user_dict = await get_user_by_id(current_user['sub'])
+    if not user_dict:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Korisnik nije pronađen"
+        )
+    
+    # Parse datetime
+    if isinstance(user_dict['created_at'], str):
+        user_dict['created_at'] = datetime.fromisoformat(user_dict['created_at'])
+    
+    return UserResponse(**user_dict)
+
+
+@api_router.post("/auth/forgot-password")
+async def forgot_password(request: ForgotPasswordRequest):
+    """Request password reset"""
+    user_dict = await get_user_by_email(request.email)
+    if not user_dict:
+        # Don't reveal if email exists
+        return {"message": "Ako email postoji u sistemu, poslaćemo vam link za resetovanje lozinke"}
+    
+    # Create reset token
+    reset_token = PasswordResetToken(
+        user_id=user_dict['id'],
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1)
+    )
+    
+    token_dict = reset_token.model_dump()
+    token_dict['expires_at'] = token_dict['expires_at'].isoformat()
+    token_dict['created_at'] = token_dict['created_at'].isoformat()
+    
+    await db.password_reset_tokens.insert_one(token_dict)
+    
+    # Mock email sending - print to console
+    reset_link = f"http://localhost:3000/reset-password?token={reset_token.token}"
+    logger.info(f"=== PASSWORD RESET LINK ===")
+    logger.info(f"Email: {request.email}")
+    logger.info(f"Link: {reset_link}")
+    logger.info(f"Token ističe za 1 sat")
+    logger.info(f"===========================")
+    
+    return {"message": "Ako email postoji u sistemu, poslaćemo vam link za resetovanje lozinke"}
+
+
+@api_router.post("/auth/reset-password")
+async def reset_password(request: ResetPasswordRequest):
+    """Reset password with token"""
+    # Find token
+    token_dict = await db.password_reset_tokens.find_one(
+        {"token": request.token, "used": False},
+        {"_id": 0}
+    )
+    
+    if not token_dict:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Neispravan ili istekao token"
+        )
+    
+    # Check if token expired
+    expires_at = datetime.fromisoformat(token_dict['expires_at'])
+    if expires_at < datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Token je istekao"
+        )
+    
+    # Update password
+    password_hash = get_password_hash(request.new_password)
+    await db.users.update_one(
+        {"id": token_dict['user_id']},
+        {"$set": {"password_hash": password_hash}}
+    )
+    
+    # Mark token as used
+    await db.password_reset_tokens.update_one(
+        {"token": request.token},
+        {"$set": {"used": True}}
+    )
+    
+    return {"message": "Lozinka uspešno promenjena"}
+
+
+# ==================== COMPANY ENDPOINTS ====================
+
+@api_router.post("/companies", response_model=Company)
+async def create_company(
+    company_data: CompanyCreate,
+    current_user: dict = Depends(require_role(["SUPER_ADMIN"]))
+):
+    """Create new company (SuperAdmin only)"""
+    company = Company(**company_data.model_dump())
+    
+    company_dict = company.model_dump()
+    company_dict['created_at'] = company_dict['created_at'].isoformat()
+    
+    await db.companies.insert_one(company_dict)
+    
+    return company
+
+
+@api_router.get("/companies", response_model=List[Company])
+async def get_companies(
+    current_user: dict = Depends(require_role(["SUPER_ADMIN"]))
+):
+    """Get all companies (SuperAdmin only)"""
+    companies = await db.companies.find({}, {"_id": 0}).to_list(1000)
+    
+    for company in companies:
+        if isinstance(company['created_at'], str):
+            company['created_at'] = datetime.fromisoformat(company['created_at'])
+    
+    return companies
+
+
+@api_router.get("/companies/{company_id}", response_model=Company)
+async def get_company(
+    company_id: str,
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Get company by ID"""
+    # Company admin can only see their own company
+    if current_user['role'] == "COMPANY_ADMIN" and current_user['company_id'] != company_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za pristup ovoj firmi"
+        )
+    
+    company = await get_company_by_id(company_id)
+    if not company:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Firma nije pronađena"
+        )
+    
+    if isinstance(company['created_at'], str):
+        company['created_at'] = datetime.fromisoformat(company['created_at'])
+    
+    return Company(**company)
+
+
+@api_router.put("/companies/{company_id}", response_model=Company)
+async def update_company(
+    company_id: str,
+    company_data: CompanyUpdate,
+    current_user: dict = Depends(require_role(["SUPER_ADMIN"]))
+):
+    """Update company (SuperAdmin only)"""
+    company = await get_company_by_id(company_id)
+    if not company:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Firma nije pronađena"
+        )
+    
+    update_data = {k: v for k, v in company_data.model_dump().items() if v is not None}
+    
+    if update_data:
+        await db.companies.update_one(
+            {"id": company_id},
+            {"$set": update_data}
+        )
+    
+    updated_company = await get_company_by_id(company_id)
+    if isinstance(updated_company['created_at'], str):
+        updated_company['created_at'] = datetime.fromisoformat(updated_company['created_at'])
+    
+    return Company(**updated_company)
+
+
+@api_router.delete("/companies/{company_id}")
+async def delete_company(
+    company_id: str,
+    current_user: dict = Depends(require_role(["SUPER_ADMIN"]))
+):
+    """Delete company (SuperAdmin only)"""
+    result = await db.companies.delete_one({"id": company_id})
+    if result.deleted_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Firma nije pronađena"
+        )
+    
+    # Also delete all users of this company
+    await db.users.delete_many({"company_id": company_id})
+    
+    return {"message": "Firma uspešno obrisana"}
+
+
+# ==================== USER ENDPOINTS ====================
+
+@api_router.post("/users", response_model=UserResponse)
+async def create_user(
+    user_data: UserCreate,
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Create new user"""
+    # Company admin can only create users in their company
+    if current_user['role'] == "COMPANY_ADMIN":
+        if not user_data.company_id or user_data.company_id != current_user['company_id']:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Možete kreirati korisnike samo u svojoj firmi"
+            )
+        # Company admin cannot create super admins
+        if user_data.role == "SUPER_ADMIN":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Ne možete kreirati Super Admin korisnike"
+            )
+    
+    # Check if email exists
+    existing_user = await get_user_by_email(user_data.email)
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email već postoji u sistemu"
+        )
+    
+    # Hash password
+    password_hash = get_password_hash(user_data.password)
+    
+    user = User(
+        email=user_data.email,
+        password_hash=password_hash,
+        company_id=user_data.company_id,
+        role=user_data.role,
+        first_name=user_data.first_name,
+        last_name=user_data.last_name
+    )
+    
+    user_dict = user.model_dump()
+    user_dict['created_at'] = user_dict['created_at'].isoformat()
+    
+    await db.users.insert_one(user_dict)
+    
+    return UserResponse(**user.model_dump())
+
+
+@api_router.get("/users", response_model=List[UserResponse])
+async def get_users(
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Get users"""
+    query = {}
+    
+    # Company admin can only see users from their company
+    if current_user['role'] == "COMPANY_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    users = await db.users.find(query, {"_id": 0, "password_hash": 0}).to_list(1000)
+    
+    for user in users:
+        if isinstance(user['created_at'], str):
+            user['created_at'] = datetime.fromisoformat(user['created_at'])
+    
+    return [UserResponse(**user) for user in users]
+
+
+@api_router.get("/users/{user_id}", response_model=UserResponse)
+async def get_user(
+    user_id: str,
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Get user by ID"""
+    user = await get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Korisnik nije pronađen"
+        )
+    
+    # Company admin can only see users from their company
+    if current_user['role'] == "COMPANY_ADMIN" and user['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za pristup ovom korisniku"
+        )
+    
+    if isinstance(user['created_at'], str):
+        user['created_at'] = datetime.fromisoformat(user['created_at'])
+    
+    return UserResponse(**user)
+
+
+@api_router.put("/users/{user_id}", response_model=UserResponse)
+async def update_user(
+    user_id: str,
+    user_data: UserUpdate,
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Update user"""
+    user = await get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Korisnik nije pronađen"
+        )
+    
+    # Company admin can only update users from their company
+    if current_user['role'] == "COMPANY_ADMIN" and user['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za izmenu ovog korisnika"
+        )
+    
+    update_data = {k: v for k, v in user_data.model_dump().items() if v is not None}
+    
+    if update_data:
+        await db.users.update_one(
+            {"id": user_id},
+            {"$set": update_data}
+        )
+    
+    updated_user = await get_user_by_id(user_id)
+    if isinstance(updated_user['created_at'], str):
+        updated_user['created_at'] = datetime.fromisoformat(updated_user['created_at'])
+    
+    return UserResponse(**updated_user)
+
+
+@api_router.delete("/users/{user_id}")
+async def delete_user(
+    user_id: str,
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Delete user"""
+    user = await get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Korisnik nije pronađen"
+        )
+    
+    # Company admin can only delete users from their company
+    if current_user['role'] == "COMPANY_ADMIN" and user['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za brisanje ovog korisnika"
+        )
+    
+    # Cannot delete yourself
+    if user_id == current_user['sub']:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ne možete obrisati svoj nalog"
+        )
+    
+    result = await db.users.delete_one({"id": user_id})
+    if result.deleted_count == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Korisnik nije pronađen"
+        )
+    
+    return {"message": "Korisnik uspešno obrisan"}
+
+
+# ==================== ARTIKAL ENDPOINTS ====================
+
+@api_router.post("/artikli", response_model=Artikal)
+async def create_artikal(
+    artikal_data: ArtikalCreate,
+    current_user: dict = Depends(require_same_company)
+):
+    """Create new artikal"""
+    if not current_user.get('company_id'):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme za kreiranje artikala"
+        )
+    
+    artikal = Artikal(
+        company_id=current_user['company_id'],
+        **artikal_data.model_dump()
+    )
+    
+    artikal_dict = artikal.model_dump()
+    artikal_dict['created_at'] = artikal_dict['created_at'].isoformat()
+    
+    await db.artikli.insert_one(artikal_dict)
+    
+    return artikal
+
+
+@api_router.get("/artikli", response_model=List[Artikal])
+async def get_artikli(
+    current_user: dict = Depends(require_same_company)
+):
+    """Get all artikli for user's company"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    artikli = await db.artikli.find(query, {"_id": 0}).to_list(10000)
+    
+    for artikal in artikli:
+        if isinstance(artikal['created_at'], str):
+            artikal['created_at'] = datetime.fromisoformat(artikal['created_at'])
+        if artikal.get('updated_at') and isinstance(artikal['updated_at'], str):
+            artikal['updated_at'] = datetime.fromisoformat(artikal['updated_at'])
+    
+    return artikli
+
+
+@api_router.get("/artikli/{artikal_id}", response_model=Artikal)
+async def get_artikal(
+    artikal_id: str,
+    current_user: dict = Depends(require_same_company)
+):
+    """Get artikal by ID"""
+    artikal = await db.artikli.find_one({"id": artikal_id}, {"_id": 0})
+    if not artikal:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Artikal nije pronađen"
+        )
+    
+    # Check company access
+    if current_user['role'] != "SUPER_ADMIN" and artikal['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za pristup ovom artiklu"
+        )
+    
+    if isinstance(artikal['created_at'], str):
+        artikal['created_at'] = datetime.fromisoformat(artikal['created_at'])
+    if artikal.get('updated_at') and isinstance(artikal['updated_at'], str):
+        artikal['updated_at'] = datetime.fromisoformat(artikal['updated_at'])
+    
+    return Artikal(**artikal)
+
+
+@api_router.put("/artikli/{artikal_id}", response_model=Artikal)
+async def update_artikal(
+    artikal_id: str,
+    artikal_data: ArtikalUpdate,
+    current_user: dict = Depends(require_same_company)
+):
+    """Update artikal"""
+    artikal = await db.artikli.find_one({"id": artikal_id}, {"_id": 0})
+    if not artikal:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Artikal nije pronađen"
+        )
+    
+    # Check company access
+    if current_user['role'] != "SUPER_ADMIN" and artikal['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za izmenu ovog artikla"
+        )
+    
+    update_data = {k: v for k, v in artikal_data.model_dump().items() if v is not None}
+    update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+    
+    if update_data:
+        await db.artikli.update_one(
+            {"id": artikal_id},
+            {"$set": update_data}
+        )
+    
+    updated_artikal = await db.artikli.find_one({"id": artikal_id}, {"_id": 0})
+    if isinstance(updated_artikal['created_at'], str):
+        updated_artikal['created_at'] = datetime.fromisoformat(updated_artikal['created_at'])
+    if updated_artikal.get('updated_at') and isinstance(updated_artikal['updated_at'], str):
+        updated_artikal['updated_at'] = datetime.fromisoformat(updated_artikal['updated_at'])
+    
+    return Artikal(**updated_artikal)
+
+
+@api_router.delete("/artikli/{artikal_id}")
+async def delete_artikal(
+    artikal_id: str,
+    current_user: dict = Depends(require_same_company)
+):
+    """Delete artikal"""
+    artikal = await db.artikli.find_one({"id": artikal_id}, {"_id": 0})
+    if not artikal:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Artikal nije pronađen"
+        )
+    
+    # Check company access
+    if current_user['role'] != "SUPER_ADMIN" and artikal['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za brisanje ovog artikla"
+        )
+    
+    await db.artikli.delete_one({"id": artikal_id})
+    
+    return {"message": "Artikal uspešno obrisan"}
+
+
+@api_router.get("/artikli/export/excel")
+async def export_artikli_excel(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export artikli to Excel"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    artikli = await db.artikli.find(query, {"_id": 0}).to_list(10000)
+    
+    excel_file = export_to_excel(artikli, "artikli.xlsx")
+    
+    return StreamingResponse(
+        excel_file,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=artikli.xlsx"}
+    )
+
+
+@api_router.get("/artikli/export/json")
+async def export_artikli_json(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export artikli to JSON"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    artikli = await db.artikli.find(query, {"_id": 0}).to_list(10000)
+    
+    json_data = export_to_json(artikli)
+    
+    return StreamingResponse(
+        iter([json_data]),
+        media_type="application/json",
+        headers={"Content-Disposition": "attachment; filename=artikli.json"}
+    )
+
+
+@api_router.get("/artikli/export/pdf")
+async def export_artikli_pdf(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export artikli to PDF"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    artikli = await db.artikli.find(query, {"_id": 0}).to_list(10000)
+    
+    pdf_file = export_to_pdf(artikli, "Šifarnik artikala", "artikli.pdf")
+    
+    return StreamingResponse(
+        pdf_file,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "attachment; filename=artikli.pdf"}
+    )
+
+
+# ==================== POSLOVNI PARTNER ENDPOINTS ====================
+
+@api_router.post("/partneri", response_model=PoslovniPartner)
+async def create_partner(
+    partner_data: PoslovniPartnerCreate,
+    current_user: dict = Depends(require_same_company)
+):
+    """Create new poslovni partner"""
+    if not current_user.get('company_id'):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    partner = PoslovniPartner(
+        company_id=current_user['company_id'],
+        **partner_data.model_dump()
+    )
+    
+    partner_dict = partner.model_dump()
+    partner_dict['created_at'] = partner_dict['created_at'].isoformat()
+    
+    await db.partneri.insert_one(partner_dict)
+    
+    return partner
+
+
+@api_router.get("/partneri", response_model=List[PoslovniPartner])
+async def get_partneri(
+    current_user: dict = Depends(require_same_company)
+):
+    """Get all partneri for user's company"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    partneri = await db.partneri.find(query, {"_id": 0}).to_list(10000)
+    
+    for partner in partneri:
+        if isinstance(partner['created_at'], str):
+            partner['created_at'] = datetime.fromisoformat(partner['created_at'])
+        if partner.get('updated_at') and isinstance(partner['updated_at'], str):
+            partner['updated_at'] = datetime.fromisoformat(partner['updated_at'])
+    
+    return partneri
+
+
+@api_router.get("/partneri/{partner_id}", response_model=PoslovniPartner)
+async def get_partner(
+    partner_id: str,
+    current_user: dict = Depends(require_same_company)
+):
+    """Get partner by ID"""
+    partner = await db.partneri.find_one({"id": partner_id}, {"_id": 0})
+    if not partner:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Partner nije pronađen"
+        )
+    
+    if current_user['role'] != "SUPER_ADMIN" and partner['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za pristup ovom partneru"
+        )
+    
+    if isinstance(partner['created_at'], str):
+        partner['created_at'] = datetime.fromisoformat(partner['created_at'])
+    if partner.get('updated_at') and isinstance(partner['updated_at'], str):
+        partner['updated_at'] = datetime.fromisoformat(partner['updated_at'])
+    
+    return PoslovniPartner(**partner)
+
+
+@api_router.put("/partneri/{partner_id}", response_model=PoslovniPartner)
+async def update_partner(
+    partner_id: str,
+    partner_data: PoslovniPartnerUpdate,
+    current_user: dict = Depends(require_same_company)
+):
+    """Update partner"""
+    partner = await db.partneri.find_one({"id": partner_id}, {"_id": 0})
+    if not partner:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Partner nije pronađen"
+        )
+    
+    if current_user['role'] != "SUPER_ADMIN" and partner['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za izmenu ovog partnera"
+        )
+    
+    update_data = {k: v for k, v in partner_data.model_dump().items() if v is not None}
+    update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+    
+    if update_data:
+        await db.partneri.update_one(
+            {"id": partner_id},
+            {"$set": update_data}
+        )
+    
+    updated_partner = await db.partneri.find_one({"id": partner_id}, {"_id": 0})
+    if isinstance(updated_partner['created_at'], str):
+        updated_partner['created_at'] = datetime.fromisoformat(updated_partner['created_at'])
+    if updated_partner.get('updated_at') and isinstance(updated_partner['updated_at'], str):
+        updated_partner['updated_at'] = datetime.fromisoformat(updated_partner['updated_at'])
+    
+    return PoslovniPartner(**updated_partner)
+
+
+@api_router.delete("/partneri/{partner_id}")
+async def delete_partner(
+    partner_id: str,
+    current_user: dict = Depends(require_same_company)
+):
+    """Delete partner"""
+    partner = await db.partneri.find_one({"id": partner_id}, {"_id": 0})
+    if not partner:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Partner nije pronađen"
+        )
+    
+    if current_user['role'] != "SUPER_ADMIN" and partner['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za brisanje ovog partnera"
+        )
+    
+    await db.partneri.delete_one({"id": partner_id})
+    
+    return {"message": "Partner uspešno obrisan"}
+
+
+@api_router.get("/partneri/export/excel")
+async def export_partneri_excel(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export partneri to Excel"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    partneri = await db.partneri.find(query, {"_id": 0}).to_list(10000)
+    
+    excel_file = export_to_excel(partneri, "partneri.xlsx")
+    
+    return StreamingResponse(
+        excel_file,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=partneri.xlsx"}
+    )
+
+
+@api_router.get("/partneri/export/json")
+async def export_partneri_json(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export partneri to JSON"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    partneri = await db.partneri.find(query, {"_id": 0}).to_list(10000)
+    
+    json_data = export_to_json(partneri)
+    
+    return StreamingResponse(
+        iter([json_data]),
+        media_type="application/json",
+        headers={"Content-Disposition": "attachment; filename=partneri.json"}
+    )
+
+
+@api_router.get("/partneri/export/pdf")
+async def export_partneri_pdf(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export partneri to PDF"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    partneri = await db.partneri.find(query, {"_id": 0}).to_list(10000)
+    
+    pdf_file = export_to_pdf(partneri, "Šifarnik poslovnih partnera", "partneri.pdf")
+    
+    return StreamingResponse(
+        pdf_file,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "attachment; filename=partneri.pdf"}
+    )
+
+
+# ==================== ORGANIZACIONA JEDINICA ENDPOINTS ====================
+
+@api_router.post("/organizacione-jedinice", response_model=OrganizacionaJedinica)
+async def create_org_jedinica(
+    jedinica_data: OrganizacionaJedinicaCreate,
+    current_user: dict = Depends(require_same_company)
+):
+    """Create new organizaciona jedinica"""
+    if not current_user.get('company_id'):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    jedinica = OrganizacionaJedinica(
+        company_id=current_user['company_id'],
+        **jedinica_data.model_dump()
+    )
+    
+    jedinica_dict = jedinica.model_dump()
+    jedinica_dict['created_at'] = jedinica_dict['created_at'].isoformat()
+    
+    await db.organizacione_jedinice.insert_one(jedinica_dict)
+    
+    return jedinica
+
+
+@api_router.get("/organizacione-jedinice", response_model=List[OrganizacionaJedinica])
+async def get_org_jedinice(
+    current_user: dict = Depends(require_same_company)
+):
+    """Get all org jedinice for user's company"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    jedinice = await db.organizacione_jedinice.find(query, {"_id": 0}).to_list(10000)
+    
+    for jedinica in jedinice:
+        if isinstance(jedinica['created_at'], str):
+            jedinica['created_at'] = datetime.fromisoformat(jedinica['created_at'])
+        if jedinica.get('updated_at') and isinstance(jedinica['updated_at'], str):
+            jedinica['updated_at'] = datetime.fromisoformat(jedinica['updated_at'])
+    
+    return jedinice
+
+
+@api_router.get("/organizacione-jedinice/{jedinica_id}", response_model=OrganizacionaJedinica)
+async def get_org_jedinica(
+    jedinica_id: str,
+    current_user: dict = Depends(require_same_company)
+):
+    """Get org jedinica by ID"""
+    jedinica = await db.organizacione_jedinice.find_one({"id": jedinica_id}, {"_id": 0})
+    if not jedinica:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organizaciona jedinica nije pronađena"
+        )
+    
+    if current_user['role'] != "SUPER_ADMIN" and jedinica['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za pristup ovoj jedinici"
+        )
+    
+    if isinstance(jedinica['created_at'], str):
+        jedinica['created_at'] = datetime.fromisoformat(jedinica['created_at'])
+    if jedinica.get('updated_at') and isinstance(jedinica['updated_at'], str):
+        jedinica['updated_at'] = datetime.fromisoformat(jedinica['updated_at'])
+    
+    return OrganizacionaJedinica(**jedinica)
+
+
+@api_router.put("/organizacione-jedinice/{jedinica_id}", response_model=OrganizacionaJedinica)
+async def update_org_jedinica(
+    jedinica_id: str,
+    jedinica_data: OrganizacionaJedinicaUpdate,
+    current_user: dict = Depends(require_same_company)
+):
+    """Update org jedinica"""
+    jedinica = await db.organizacione_jedinice.find_one({"id": jedinica_id}, {"_id": 0})
+    if not jedinica:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organizaciona jedinica nije pronađena"
+        )
+    
+    if current_user['role'] != "SUPER_ADMIN" and jedinica['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za izmenu ove jedinice"
+        )
+    
+    update_data = {k: v for k, v in jedinica_data.model_dump().items() if v is not None}
+    update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+    
+    if update_data:
+        await db.organizacione_jedinice.update_one(
+            {"id": jedinica_id},
+            {"$set": update_data}
+        )
+    
+    updated_jedinica = await db.organizacione_jedinice.find_one({"id": jedinica_id}, {"_id": 0})
+    if isinstance(updated_jedinica['created_at'], str):
+        updated_jedinica['created_at'] = datetime.fromisoformat(updated_jedinica['created_at'])
+    if updated_jedinica.get('updated_at') and isinstance(updated_jedinica['updated_at'], str):
+        updated_jedinica['updated_at'] = datetime.fromisoformat(updated_jedinica['updated_at'])
+    
+    return OrganizacionaJedinica(**updated_jedinica)
+
+
+@api_router.delete("/organizacione-jedinice/{jedinica_id}")
+async def delete_org_jedinica(
+    jedinica_id: str,
+    current_user: dict = Depends(require_same_company)
+):
+    """Delete org jedinica"""
+    jedinica = await db.organizacione_jedinice.find_one({"id": jedinica_id}, {"_id": 0})
+    if not jedinica:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organizaciona jedinica nije pronađena"
+        )
+    
+    if current_user['role'] != "SUPER_ADMIN" and jedinica['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za brisanje ove jedinice"
+        )
+    
+    await db.organizacione_jedinice.delete_one({"id": jedinica_id})
+    
+    return {"message": "Organizaciona jedinica uspešno obrisana"}
+
+
+@api_router.get("/organizacione-jedinice/export/excel")
+async def export_org_jedinice_excel(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export org jedinice to Excel"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    jedinice = await db.organizacione_jedinice.find(query, {"_id": 0}).to_list(10000)
+    
+    excel_file = export_to_excel(jedinice, "organizacione_jedinice.xlsx")
+    
+    return StreamingResponse(
+        excel_file,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=organizacione_jedinice.xlsx"}
+    )
+
+
+@api_router.get("/organizacione-jedinice/export/json")
+async def export_org_jedinice_json(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export org jedinice to JSON"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    jedinice = await db.organizacione_jedinice.find(query, {"_id": 0}).to_list(10000)
+    
+    json_data = export_to_json(jedinice)
+    
+    return StreamingResponse(
+        iter([json_data]),
+        media_type="application/json",
+        headers={"Content-Disposition": "attachment; filename=organizacione_jedinice.json"}
+    )
+
+
+@api_router.get("/organizacione-jedinice/export/pdf")
+async def export_org_jedinice_pdf(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export org jedinice to PDF"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    jedinice = await db.organizacione_jedinice.find(query, {"_id": 0}).to_list(10000)
+    
+    pdf_file = export_to_pdf(jedinice, "Šifarnik organizacionih jedinica", "organizacione_jedinice.pdf")
+    
+    return StreamingResponse(
+        pdf_file,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "attachment; filename=organizacione_jedinice.pdf"}
+    )
+
+
+# Include router
 app.include_router(api_router)
 
+# CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
@@ -77,12 +1199,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
