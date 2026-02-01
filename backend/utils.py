@@ -15,6 +15,59 @@ from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from datetime import datetime
 
 
+def format_serbian_number(value, decimals=2):
+    """Format number to Serbian locale (1.500,50)"""
+    if value is None:
+        return ""
+    try:
+        # Format with proper decimals
+        formatted = f"{float(value):.{decimals}f}"
+        # Split into integer and decimal parts
+        parts = formatted.split('.')
+        integer_part = parts[0]
+        decimal_part = parts[1] if len(parts) > 1 else "00"
+        
+        # Add thousand separators (dots)
+        integer_with_separators = ""
+        for i, digit in enumerate(reversed(integer_part)):
+            if i > 0 and i % 3 == 0:
+                integer_with_separators = "." + integer_with_separators
+            integer_with_separators = digit + integer_with_separators
+        
+        # Combine with comma as decimal separator
+        return f"{integer_with_separators},{decimal_part}"
+    except:
+        return str(value)
+
+
+def format_serbian_date(dt):
+    """Format date to Serbian format DD.MM.YYYY"""
+    if dt is None:
+        return ""
+    if isinstance(dt, str):
+        try:
+            dt = datetime.fromisoformat(dt.replace('Z', '+00:00'))
+        except:
+            return dt
+    if isinstance(dt, datetime):
+        return dt.strftime("%d.%m.%Y")
+    return str(dt)
+
+
+def format_serbian_datetime(dt):
+    """Format datetime to Serbian format DD.MM.YYYY HH:MM:SS"""
+    if dt is None:
+        return ""
+    if isinstance(dt, str):
+        try:
+            dt = datetime.fromisoformat(dt.replace('Z', '+00:00'))
+        except:
+            return dt
+    if isinstance(dt, datetime):
+        return dt.strftime("%d.%m.%Y %H:%M:%S")
+    return str(dt)
+
+
 def export_to_excel(data: List[dict], filename: str = "export.xlsx") -> io.BytesIO:
     """Export data to Excel format"""
     output = io.BytesIO()
