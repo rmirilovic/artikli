@@ -206,10 +206,12 @@ def export_to_pdf(data: List[dict], title: str = "Izveštaj", filename: str = "e
         row = []
         for header in headers:
             value = record.get(header, "")
+            # Handle datetime with Serbian format
             if isinstance(value, datetime):
-                value = value.strftime("%d.%m.%Y %H:%M:%S")
-            elif isinstance(value, float):
-                value = f"{value:.2f}"
+                value = format_serbian_datetime(value)
+            # Handle float/decimal with Serbian format
+            elif isinstance(value, (int, float)) and header in ['cena', 'vrednost', 'iznos', 'ukupno']:
+                value = format_serbian_number(value, 2)
             row.append(str(value))
         table_data.append(row)
     
