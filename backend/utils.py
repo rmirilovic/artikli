@@ -115,8 +115,16 @@ def export_to_excel(data: List[dict], filename: str = "export.xlsx") -> io.Bytes
             # Handle datetime serialization with Serbian format
             if isinstance(value, datetime):
                 value = format_serbian_datetime(value)
+            elif isinstance(value, str):
+                # Try to parse ISO datetime string
+                try:
+                    if 'T' in value or '+' in value:  # ISO format
+                        dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
+                        value = format_serbian_datetime(dt)
+                except:
+                    pass
             # Handle float/decimal with Serbian format
-            elif isinstance(value, (int, float)) and header in ['cena', 'vrednost', 'iznos', 'ukupno']:
+            if isinstance(value, (int, float)) and header in ['cena', 'vrednost', 'iznos', 'ukupno']:
                 value = format_serbian_number(value, 2)
             
             ws.cell(row=row_idx, column=col_idx, value=value)
