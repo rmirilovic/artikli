@@ -122,6 +122,7 @@ class Artikal(BaseModel):
     naziv: str
     jedinica_mere: str  # kom, kg, l, m, itd.
     cena: float = 0.0
+    svk: Optional[str] = None  # Standardna Vrsta Knjiženja: 1-Roba, 2-Materijal, 6-Rezervni delovi, 9-Gotovi proizvodi
     opis: Optional[str] = None
     klasifikacija: Optional[str] = None
     is_active: bool = True
@@ -134,6 +135,7 @@ class ArtikalCreate(BaseModel):
     naziv: str
     jedinica_mere: str
     cena: float = 0.0
+    svk: Optional[str] = None
     opis: Optional[str] = None
     klasifikacija: Optional[str] = None
 
@@ -143,6 +145,7 @@ class ArtikalUpdate(BaseModel):
     naziv: Optional[str] = None
     jedinica_mere: Optional[str] = None
     cena: Optional[float] = None
+    svk: Optional[str] = None
     opis: Optional[str] = None
     klasifikacija: Optional[str] = None
     is_active: Optional[bool] = None
