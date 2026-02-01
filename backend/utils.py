@@ -123,8 +123,8 @@ def export_to_excel(data: List[dict], filename: str = "export.xlsx") -> io.Bytes
                         value = format_serbian_datetime(dt)
                 except:
                     pass
-            # Handle float/decimal with Serbian format
-            if isinstance(value, (int, float)) and header in ['cena', 'vrednost', 'iznos', 'ukupno']:
+            # Handle float/decimal with Serbian format for price and quantity fields
+            if isinstance(value, (int, float)) and header in ['cena', 'nabavna_cena', 'prodajna_cena', 'vrednost', 'iznos', 'ukupno', 'kg_jm', 'kolicina_za_masu']:
                 value = format_serbian_number(value, 2)
             
             ws.cell(row=row_idx, column=col_idx, value=value)
