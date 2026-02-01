@@ -213,16 +213,18 @@ const Artikli = () => {
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Šifra</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Naziv</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">JM</th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Cena (RSD)</th>
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Nabavna cena</th>
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Prodajna cena</th>
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Kg/JM</th>
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Količina za masu</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">SVK</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Klasifikacija</th>
               <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Akcije</th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {filteredArtikli.length === 0 ? (
               <tr>
-                <td colSpan="7" className="px-6 py-4 text-center text-gray-500">
+                <td colSpan="9" className="px-6 py-4 text-center text-gray-500">
                   Nema artikala
                 </td>
               </tr>
@@ -232,7 +234,10 @@ const Artikli = () => {
                   <td className="px-6 py-4 whitespace-nowrap font-medium">{artikal.sifra}</td>
                   <td className="px-6 py-4">{artikal.naziv}</td>
                   <td className="px-6 py-4 whitespace-nowrap">{artikal.jedinica_mere}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right">{formatCurrency(artikal.cena)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right">{formatCurrency(artikal.nabavna_cena || 0)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right">{formatCurrency(artikal.prodajna_cena || 0)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right">{formatCurrency(artikal.kg_jm || 0)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right">{formatCurrency(artikal.kolicina_za_masu || 1)}</td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     {artikal.svk ? (
                       <span className="px-2 py-1 text-xs rounded bg-blue-100 text-blue-800">
@@ -243,7 +248,6 @@ const Artikli = () => {
                       </span>
                     ) : '-'}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">{artikal.klasifikacija || '-'}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
                     <button
                       onClick={() => handleEdit(artikal)}
