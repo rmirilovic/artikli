@@ -217,8 +217,16 @@ def export_to_pdf(data: List[dict], title: str = "Izveštaj", filename: str = "e
             # Handle datetime with Serbian format
             if isinstance(value, datetime):
                 value = format_serbian_datetime(value)
+            elif isinstance(value, str):
+                # Try to parse ISO datetime string
+                try:
+                    if 'T' in value or '+' in value:  # ISO format
+                        dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
+                        value = format_serbian_datetime(dt)
+                except:
+                    pass
             # Handle float/decimal with Serbian format
-            elif isinstance(value, (int, float)) and header in ['cena', 'vrednost', 'iznos', 'ukupno']:
+            if isinstance(value, (int, float)) and header in ['cena', 'vrednost', 'iznos', 'ukupno']:
                 value = format_serbian_number(value, 2)
             row.append(str(value))
         table_data.append(row)
