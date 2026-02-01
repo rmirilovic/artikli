@@ -129,11 +129,24 @@ def export_to_pdf(data: List[dict], title: str = "Izveštaj", filename: str = "e
         output.seek(0)
         return output
     
+    # Remove internal fields (id, company_id) from export
+    excluded_fields = ['id', 'company_id', '_id']
+    clean_data = []
+    for record in data:
+        clean_record = {k: v for k, v in record.items() if k not in excluded_fields}
+        clean_data.append(clean_record)
+    
+    if not clean_data:
+        elements.append(Paragraph("Nema podataka za prikaz", styles['Normal']))
+        doc.build(elements)
+        output.seek(0)
+        return output
+    
     # Prepare table data
-    headers = list(data[0].keys())
+    headers = list(clean_data[0].keys())
     table_data = [headers]
     
-    for record in data:
+    for record in clean_data:
         row = []
         for header in headers:
             value = record.get(header, "")
