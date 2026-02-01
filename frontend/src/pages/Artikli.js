@@ -220,7 +220,7 @@ const Artikli = () => {
                   <td className="px-6 py-4 whitespace-nowrap font-medium">{artikal.sifra}</td>
                   <td className="px-6 py-4">{artikal.naziv}</td>
                   <td className="px-6 py-4 whitespace-nowrap">{artikal.jedinica_mere}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right">{artikal.cena.toFixed(2)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right">{formatCurrency(artikal.cena)}</td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     {artikal.svk ? (
                       <span className="px-2 py-1 text-xs rounded bg-blue-100 text-blue-800">
