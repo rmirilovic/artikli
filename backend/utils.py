@@ -28,8 +28,20 @@ def export_to_excel(data: List[dict], filename: str = "export.xlsx") -> io.Bytes
         output.seek(0)
         return output
     
+    # Remove internal fields (id, company_id) from export
+    excluded_fields = ['id', 'company_id', '_id']
+    clean_data = []
+    for record in data:
+        clean_record = {k: v for k, v in record.items() if k not in excluded_fields}
+        clean_data.append(clean_record)
+    
+    if not clean_data:
+        wb.save(output)
+        output.seek(0)
+        return output
+    
     # Get headers from first record
-    headers = list(data[0].keys())
+    headers = list(clean_data[0].keys())
     
     # Style for header
     header_fill = PatternFill(start_color="4F81BD", end_color="4F81BD", fill_type="solid")
@@ -43,7 +55,7 @@ def export_to_excel(data: List[dict], filename: str = "export.xlsx") -> io.Bytes
         cell.alignment = Alignment(horizontal="center", vertical="center")
     
     # Write data
-    for row_idx, record in enumerate(data, 2):
+    for row_idx, record in enumerate(clean_data, 2):
         for col_idx, header in enumerate(headers, 1):
             value = record.get(header)
             
