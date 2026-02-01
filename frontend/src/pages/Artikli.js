@@ -87,7 +87,7 @@ const Artikli = () => {
       sifra: artikal.sifra,
       naziv: artikal.naziv,
       jedinica_mere: artikal.jedinica_mere,
-      cena: artikal.cena.toString(),
+      cena: formatCurrency(artikal.cena), // Format to Serbian locale
       svk: artikal.svk || '',
       opis: artikal.opis || '',
       klasifikacija: artikal.klasifikacija || ''
