@@ -112,9 +112,12 @@ def export_to_excel(data: List[dict], filename: str = "export.xlsx") -> io.Bytes
         for col_idx, header in enumerate(headers, 1):
             value = record.get(header)
             
-            # Handle datetime serialization
+            # Handle datetime serialization with Serbian format
             if isinstance(value, datetime):
-                value = value.strftime("%d.%m.%Y %H:%M:%S")
+                value = format_serbian_datetime(value)
+            # Handle float/decimal with Serbian format
+            elif isinstance(value, (int, float)) and header in ['cena', 'vrednost', 'iznos', 'ukupno']:
+                value = format_serbian_number(value, 2)
             
             ws.cell(row=row_idx, column=col_idx, value=value)
     
