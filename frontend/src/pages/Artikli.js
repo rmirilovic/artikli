@@ -332,30 +332,105 @@ const Artikli = () => {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Cena (RSD) *
+                    Nabavna cena (RSD) *
                   </label>
                   <input
                     type="text"
                     required
                     className="w-full border border-gray-300 rounded px-3 py-2"
-                    value={formData.cena}
+                    value={formData.nabavna_cena}
                     onChange={(e) => {
                       const value = e.target.value;
                       if (validateNumberInput(value)) {
-                        setFormData({ ...formData, cena: value });
+                        setFormData({ ...formData, nabavna_cena: value });
                       }
                     }}
                     onBlur={(e) => {
-                      // Format on blur
                       const parsed = parseNumber(e.target.value);
                       if (!isNaN(parsed)) {
-                        setFormData({ ...formData, cena: formatCurrency(parsed) });
+                        setFormData({ ...formData, nabavna_cena: formatCurrency(parsed) });
                       }
                     }}
                     placeholder="npr. 1.500,50"
-                    data-testid="artikal-cena-input"
+                    data-testid="artikal-nabavna-cena-input"
                   />
                   <p className="text-xs text-gray-500 mt-1">Koristite zarez (,) za decimale</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Prodajna cena (RSD) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full border border-gray-300 rounded px-3 py-2"
+                    value={formData.prodajna_cena}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (validateNumberInput(value)) {
+                        setFormData({ ...formData, prodajna_cena: value });
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const parsed = parseNumber(e.target.value);
+                      if (!isNaN(parsed)) {
+                        setFormData({ ...formData, prodajna_cena: formatCurrency(parsed) });
+                      }
+                    }}
+                    placeholder="npr. 2.000,00"
+                    data-testid="artikal-prodajna-cena-input"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Koristite zarez (,) za decimale</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Kg/JM (Masa po jedinici mere)
+                  </label>
+                  <input
+                    type="text"
+                    className="w-full border border-gray-300 rounded px-3 py-2"
+                    value={formData.kg_jm}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (validateNumberInput(value)) {
+                        setFormData({ ...formData, kg_jm: value });
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const parsed = parseNumber(e.target.value);
+                      if (!isNaN(parsed)) {
+                        setFormData({ ...formData, kg_jm: formatCurrency(parsed) });
+                      }
+                    }}
+                    placeholder="npr. 0,12 ili 120"
+                    data-testid="artikal-kg-jm-input"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Masa u kg</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Količina za masu
+                  </label>
+                  <input
+                    type="text"
+                    className="w-full border border-gray-300 rounded px-3 py-2"
+                    value={formData.kolicina_za_masu}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (validateNumberInput(value)) {
+                        setFormData({ ...formData, kolicina_za_masu: value });
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const parsed = parseNumber(e.target.value);
+                      if (!isNaN(parsed) && parsed !== 0) {
+                        setFormData({ ...formData, kolicina_za_masu: formatCurrency(parsed) });
+                      }
+                    }}
+                    placeholder="npr. 1 ili 1000"
+                    data-testid="artikal-kolicina-za-masu-input"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Primer: 0,12kg/1JM ili 120kg/1000JM</p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
