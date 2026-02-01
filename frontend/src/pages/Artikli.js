@@ -87,6 +87,7 @@ const Artikli = () => {
       naziv: artikal.naziv,
       jedinica_mere: artikal.jedinica_mere,
       cena: artikal.cena.toString(),
+      svk: artikal.svk || '',
       opis: artikal.opis || '',
       klasifikacija: artikal.klasifikacija || ''
     });
@@ -99,6 +100,7 @@ const Artikli = () => {
       naziv: '',
       jedinica_mere: 'kom',
       cena: '',
+      svk: '',
       opis: '',
       klasifikacija: ''
     });
