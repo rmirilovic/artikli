@@ -119,18 +119,27 @@ const Partneri = () => {
         responseType: format === 'json' ? 'text' : 'blob'
       });
 
+      // Map format to file extension
+      const extensionMap = {
+        'excel': 'xlsx',
+        'json': 'json',
+        'pdf': 'pdf'
+      };
+      
+      const extension = extensionMap[format] || format;
+
       if (format === 'json') {
         const blob = new Blob([response.data], { type: 'application/json' });
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `partneri.json`;
+        a.download = `partneri.${extension}`;
         a.click();
       } else {
         const url = window.URL.createObjectURL(new Blob([response.data]));
         const a = document.createElement('a');
         a.href = url;
-        a.download = `partneri.${format}`;
+        a.download = `partneri.${extension}`;
         a.click();
       }
     } catch (err) {
