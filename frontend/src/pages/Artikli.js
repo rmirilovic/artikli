@@ -56,7 +56,10 @@ const Artikli = () => {
 
     const dataToSend = {
       ...formData,
-      cena: parseNumber(formData.cena) // Parse Serbian format to float
+      nabavna_cena: parseNumber(formData.nabavna_cena),
+      prodajna_cena: parseNumber(formData.prodajna_cena),
+      kg_jm: parseNumber(formData.kg_jm),
+      kolicina_za_masu: parseNumber(formData.kolicina_za_masu)
     };
 
     try {
