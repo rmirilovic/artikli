@@ -95,8 +95,8 @@ const Artikli = () => {
       jedinica_mere: artikal.jedinica_mere,
       nabavna_cena: formatCurrency(artikal.nabavna_cena || 0),
       prodajna_cena: formatCurrency(artikal.prodajna_cena || 0),
-      kg_jm: formatCurrency(artikal.kg_jm || 0),
-      kolicina_za_masu: formatCurrency(artikal.kolicina_za_masu || 1),
+      kg_jm: formatQuantity(artikal.kg_jm || 0),
+      kolicina_za_masu: formatQuantity(artikal.kolicina_za_masu || 1),
       svk: artikal.svk || '',
       opis: artikal.opis || '',
       klasifikacija: artikal.klasifikacija || ''
