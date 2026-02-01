@@ -111,18 +111,27 @@ const Artikli = () => {
         responseType: format === 'json' ? 'text' : 'blob'
       });
 
+      // Map format to file extension
+      const extensionMap = {
+        'excel': 'xlsx',
+        'json': 'json',
+        'pdf': 'pdf'
+      };
+      
+      const extension = extensionMap[format] || format;
+
       if (format === 'json') {
         const blob = new Blob([response.data], { type: 'application/json' });
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `artikli.json`;
+        a.download = `artikli.${extension}`;
         a.click();
       } else {
         const url = window.URL.createObjectURL(new Blob([response.data]));
         const a = document.createElement('a');
         a.href = url;
-        a.download = `artikli.${format}`;
+        a.download = `artikli.${extension}`;
         a.click();
       }
     } catch (err) {
