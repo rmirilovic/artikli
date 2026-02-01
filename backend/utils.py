@@ -235,7 +235,7 @@ def export_to_pdf(data: List[dict], title: str = "Izveštaj", filename: str = "e
     
     # Add footer with date
     elements.append(Spacer(1, 1*cm))
-    footer_text = f"Generisano: {datetime.now().strftime('%d.%m.%Y %H:%M:%S')}"
+    footer_text = f"Generisano: {format_serbian_datetime(datetime.now())}"
     footer_style = ParagraphStyle(
         'Footer',
         parent=styles['Normal'],
