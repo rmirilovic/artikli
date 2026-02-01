@@ -636,6 +636,14 @@ async def update_artikal(
             detail="Nemate dozvolu za izmenu ovog artikla"
         )
     
+    # Validate SVK if provided
+    valid_svk_values = ["1", "2", "6", "9"]
+    if artikal_data.svk and artikal_data.svk not in valid_svk_values:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Neispravna SVK vrednost. Dozvoljene vrednosti: {', '.join(valid_svk_values)}"
+        )
+    
     update_data = {k: v for k, v in artikal_data.model_dump().items() if v is not None}
     update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
     
