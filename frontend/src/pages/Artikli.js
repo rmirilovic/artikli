@@ -328,6 +328,23 @@ const Artikli = () => {
                   />
                 </div>
                 <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    SVK (Standardna Vrsta Knjiženja)
+                  </label>
+                  <select
+                    className="w-full border border-gray-300 rounded px-3 py-2"
+                    value={formData.svk}
+                    onChange={(e) => setFormData({ ...formData, svk: e.target.value })}
+                    data-testid="artikal-svk-select"
+                  >
+                    <option value="">-- Izaberite --</option>
+                    <option value="1">1 - Roba</option>
+                    <option value="2">2 - Materijal</option>
+                    <option value="6">6 - Rezervni delovi</option>
+                    <option value="9">9 - Gotovi proizvodi</option>
+                  </select>
+                </div>
+                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Klasifikacija</label>
                   <input
                     type="text"
