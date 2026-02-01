@@ -540,6 +540,14 @@ async def create_artikal(
             detail="Morate biti deo firme za kreiranje artikala"
         )
     
+    # Validate SVK if provided
+    valid_svk_values = ["1", "2", "6", "9"]
+    if artikal_data.svk and artikal_data.svk not in valid_svk_values:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Neispravna SVK vrednost. Dozvoljene vrednosti: {', '.join(valid_svk_values)}"
+        )
+    
     artikal = Artikal(
         company_id=current_user['company_id'],
         **artikal_data.model_dump()
