@@ -319,14 +319,27 @@ const Artikli = () => {
                     Cena (RSD) *
                   </label>
                   <input
-                    type="number"
-                    step="0.01"
+                    type="text"
                     required
                     className="w-full border border-gray-300 rounded px-3 py-2"
                     value={formData.cena}
-                    onChange={(e) => setFormData({ ...formData, cena: e.target.value })}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (validateNumberInput(value)) {
+                        setFormData({ ...formData, cena: value });
+                      }
+                    }}
+                    onBlur={(e) => {
+                      // Format on blur
+                      const parsed = parseNumber(e.target.value);
+                      if (!isNaN(parsed)) {
+                        setFormData({ ...formData, cena: formatCurrency(parsed) });
+                      }
+                    }}
+                    placeholder="npr. 1.500,50"
                     data-testid="artikal-cena-input"
                   />
+                  <p className="text-xs text-gray-500 mt-1">Koristite zarez (,) za decimale</p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
