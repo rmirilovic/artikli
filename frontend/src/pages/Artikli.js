@@ -201,6 +201,7 @@ const Artikli = () => {
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Naziv</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">JM</th>
               <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Cena (RSD)</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">SVK</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Klasifikacija</th>
               <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Akcije</th>
             </tr>
@@ -208,7 +209,7 @@ const Artikli = () => {
           <tbody className="bg-white divide-y divide-gray-200">
             {filteredArtikli.length === 0 ? (
               <tr>
-                <td colSpan="6" className="px-6 py-4 text-center text-gray-500">
+                <td colSpan="7" className="px-6 py-4 text-center text-gray-500">
                   Nema artikala
                 </td>
               </tr>
@@ -219,6 +220,16 @@ const Artikli = () => {
                   <td className="px-6 py-4">{artikal.naziv}</td>
                   <td className="px-6 py-4 whitespace-nowrap">{artikal.jedinica_mere}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-right">{artikal.cena.toFixed(2)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    {artikal.svk ? (
+                      <span className="px-2 py-1 text-xs rounded bg-blue-100 text-blue-800">
+                        {artikal.svk === '1' ? '1-Roba' :
+                         artikal.svk === '2' ? '2-Materijal' :
+                         artikal.svk === '6' ? '6-Rez.delovi' :
+                         artikal.svk === '9' ? '9-Got.proizvodi' : artikal.svk}
+                      </span>
+                    ) : '-'}
+                  </td>
                   <td className="px-6 py-4 whitespace-nowrap">{artikal.klasifikacija || '-'}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
                     <button
