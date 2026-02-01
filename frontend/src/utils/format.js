@@ -23,10 +23,32 @@ export const formatNumber = (value, decimals = 2) => {
 
 /**
  * Format currency for Serbian locale (1.500,50)
- * Without RSD label as per requirements
+ * Always 2 decimals with trailing zeros
+ * For prices, amounts in RSD
  */
 export const formatCurrency = (value) => {
   return formatNumber(value, 2);
+};
+
+/**
+ * Format quantity for Serbian locale (3,1 not 3,100)
+ * Up to 3 decimals WITHOUT trailing zeros
+ * For quantities, weights, etc.
+ */
+export const formatQuantity = (value) => {
+  if (value === null || value === undefined || value === '') return '';
+  
+  const num = typeof value === 'string' ? parseFloat(value.replace(',', '.')) : value;
+  
+  if (isNaN(num)) return value;
+  
+  // Format with up to 3 decimals
+  const formatted = new Intl.NumberFormat('sr-RS', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3,
+  }).format(num);
+  
+  return formatted;
 };
 
 /**
