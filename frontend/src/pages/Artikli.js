@@ -13,6 +13,7 @@ const Artikli = () => {
     naziv: '',
     jedinica_mere: 'kom',
     cena: '',
+    svk: '',
     opis: '',
     klasifikacija: ''
   });
