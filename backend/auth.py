@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from passlib.context import CryptContext
 import jwt
-from fastapi import HTTPException, Depends, status
+from fastapi import HTTPException, Depends, status, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import os
 
@@ -15,7 +15,7 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # 24 hours
 
 # Security scheme
-security = HTTPBearer()
+security = HTTPBearer(auto_error=False)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -58,10 +58,27 @@ def decode_access_token(token: str) -> dict:
         )
 
 
-async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    """Dependency to get current user from JWT token"""
-    token = credentials.credentials
-    payload = decode_access_token(token)
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    token: Optional[str] = Query(None, alias="token")
+):
+    """Dependency to get current user from JWT token (header or query param)"""
+    jwt_token = None
+    
+    # Try to get token from Authorization header first
+    if credentials and credentials.credentials:
+        jwt_token = credentials.credentials
+    # Fall back to query parameter (for downloads in sandboxed iframes)
+    elif token:
+        jwt_token = token
+    
+    if not jwt_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token nije pronađen"
+        )
+    
+    payload = decode_access_token(jwt_token)
     
     user_id = payload.get("sub")
     if user_id is None:
