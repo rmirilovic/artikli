@@ -128,19 +128,37 @@ const Artikli = () => {
   function handleExcelClick() {
     const tkn = localStorage.getItem('token');
     const apiUrl = process.env.REACT_APP_BACKEND_URL;
-    window.open(apiUrl + '/api/artikli/export/excel?token=' + encodeURIComponent(tkn), '_blank');
+    const link = document.createElement('a');
+    link.href = apiUrl + '/api/artikli/export/excel?token=' + encodeURIComponent(tkn);
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   }
 
   function handleJsonClick() {
     const tkn = localStorage.getItem('token');
     const apiUrl = process.env.REACT_APP_BACKEND_URL;
-    window.open(apiUrl + '/api/artikli/export/json?token=' + encodeURIComponent(tkn), '_blank');
+    const link = document.createElement('a');
+    link.href = apiUrl + '/api/artikli/export/json?token=' + encodeURIComponent(tkn);
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   }
 
   function handlePdfClick() {
     const tkn = localStorage.getItem('token');
     const apiUrl = process.env.REACT_APP_BACKEND_URL;
-    window.open(apiUrl + '/api/artikli/export/pdf?token=' + encodeURIComponent(tkn), '_blank');
+    const link = document.createElement('a');
+    link.href = apiUrl + '/api/artikli/export/pdf?token=' + encodeURIComponent(tkn);
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   }
 
   return (
