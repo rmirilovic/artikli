@@ -128,27 +128,65 @@ const Artikli = () => {
   const token = localStorage.getItem('token');
   const API_URL = process.env.REACT_APP_BACKEND_URL;
 
-  const downloadFile = (format) => {
-    alert('Klik registrovan za: ' + format);
-    const extensionMap = { 'excel': 'xlsx', 'json': 'json', 'pdf': 'pdf' };
-    const extension = extensionMap[format];
-    
-    fetch(`${API_URL}/api/artikli/export/${format}`, {
-      headers: { 'Authorization': `Bearer ${token}` }
+  function handleExcelClick() {
+    alert('Excel kliknut!');
+    const tkn = localStorage.getItem('token');
+    const apiUrl = process.env.REACT_APP_BACKEND_URL;
+    fetch(apiUrl + '/api/artikli/export/excel', {
+      headers: { 'Authorization': 'Bearer ' + tkn }
     })
-    .then(res => res.blob())
-    .then(blob => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
+    .then(function(res) { return res.blob(); })
+    .then(function(blob) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
       a.href = url;
-      a.download = `artikli.${extension}`;
+      a.download = 'artikli.xlsx';
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
     })
-    .catch(() => alert('Greška pri eksportovanju'));
-  };
+    .catch(function() { alert('Greska'); });
+  }
+
+  function handleJsonClick() {
+    alert('JSON kliknut!');
+    const tkn = localStorage.getItem('token');
+    const apiUrl = process.env.REACT_APP_BACKEND_URL;
+    fetch(apiUrl + '/api/artikli/export/json', {
+      headers: { 'Authorization': 'Bearer ' + tkn }
+    })
+    .then(function(res) { return res.blob(); })
+    .then(function(blob) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'artikli.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    })
+    .catch(function() { alert('Greska'); });
+  }
+
+  function handlePdfClick() {
+    alert('PDF kliknut!');
+    const tkn = localStorage.getItem('token');
+    const apiUrl = process.env.REACT_APP_BACKEND_URL;
+    fetch(apiUrl + '/api/artikli/export/pdf', {
+      headers: { 'Authorization': 'Bearer ' + tkn }
+    })
+    .then(function(res) { return res.blob(); })
+    .then(function(blob) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'artikli.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    })
+    .catch(function() { alert('Greska'); });
+  }
 
   return (
     <div data-testid="artikli-page">
@@ -157,7 +195,7 @@ const Artikli = () => {
         <div className="flex space-x-2">
           <button
             type="button"
-            onClick={() => downloadFile('excel')}
+            onClick={handleExcelClick}
             className="bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 text-sm cursor-pointer"
             data-testid="export-excel-button"
           >
@@ -165,7 +203,7 @@ const Artikli = () => {
           </button>
           <button
             type="button"
-            onClick={() => downloadFile('json')}
+            onClick={handleJsonClick}
             className="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700 text-sm cursor-pointer"
             data-testid="export-json-button"
           >
@@ -173,7 +211,7 @@ const Artikli = () => {
           </button>
           <button
             type="button"
-            onClick={() => downloadFile('pdf')}
+            onClick={handlePdfClick}
             className="bg-red-600 text-white px-3 py-2 rounded hover:bg-red-700 text-sm cursor-pointer"
             data-testid="export-pdf-button"
           >
