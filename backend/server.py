@@ -819,6 +819,85 @@ async def get_partneri(
     return partneri
 
 
+# Export endpoints MUST be before /{partner_id} to avoid route conflicts
+@api_router.get("/partneri/export/excel")
+async def export_partneri_excel(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export partneri to Excel"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    partneri = await db.partneri.find(query, {"_id": 0}).to_list(10000)
+    
+    excel_file = export_to_excel(partneri, "partneri.xlsx")
+    
+    return StreamingResponse(
+        excel_file,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=partneri.xlsx"}
+    )
+
+
+@api_router.get("/partneri/export/json")
+async def export_partneri_json(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export partneri to JSON"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    partneri = await db.partneri.find(query, {"_id": 0}).to_list(10000)
+    
+    json_data = export_to_json(partneri)
+    
+    return StreamingResponse(
+        iter([json_data]),
+        media_type="application/json",
+        headers={"Content-Disposition": "attachment; filename=partneri.json"}
+    )
+
+
+@api_router.get("/partneri/export/pdf")
+async def export_partneri_pdf(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export partneri to PDF"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    partneri = await db.partneri.find(query, {"_id": 0}).to_list(10000)
+    
+    pdf_file = export_to_pdf(partneri, "Šifarnik poslovnih partnera", "partneri.pdf")
+    
+    return StreamingResponse(
+        pdf_file,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "attachment; filename=partneri.pdf"}
+    )
+
+
 @api_router.get("/partneri/{partner_id}", response_model=PoslovniPartner)
 async def get_partner(
     partner_id: str,
