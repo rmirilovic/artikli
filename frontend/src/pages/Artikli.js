@@ -121,44 +121,7 @@ const Artikli = () => {
     setError('');
   };
 
-  const handleExport = (format) => {
-    const token = localStorage.getItem('token');
-    const API_URL = process.env.REACT_APP_BACKEND_URL;
-    
-    const extensionMap = {
-      'excel': 'xlsx',
-      'json': 'json', 
-      'pdf': 'pdf'
-    };
-    
-    const extension = extensionMap[format];
-    
-    // Create a hidden form to submit POST-like request
-    fetch(`${API_URL}/api/artikli/export/${format}`, {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${token}`
-      }
-    })
-    .then(response => {
-      if (!response.ok) throw new Error('Export failed');
-      return response.blob();
-    })
-    .then(blob => {
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `artikli.${extension}`);
-      document.body.appendChild(link);
-      link.click();
-      link.parentNode.removeChild(link);
-      window.URL.revokeObjectURL(url);
-    })
-    .catch(err => {
-      console.error('Export error:', err);
-      alert('Greška pri eksportovanju: ' + err.message);
-    });
-  };
+ 
 
   if (loading) {
     return <div>Učitavanje...</div>;
