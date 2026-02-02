@@ -91,44 +91,42 @@ const OrganizacioneJedinice = () => {
     setError('');
   };
 
-  const handleExport = async (format) => {
-    try {
-      const token = localStorage.getItem('token');
-      const API_URL = process.env.REACT_APP_BACKEND_URL;
-      
-      const formatConfig = {
-        'excel': { extension: 'xlsx' },
-        'json': { extension: 'json' },
-        'pdf': { extension: 'pdf' }
-      };
-      
-      const config = formatConfig[format];
-      
-      const response = await fetch(`${API_URL}/api/organizacione-jedinice/export/${format}`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      
-      if (!response.ok) {
-        throw new Error('Export failed');
+  const handleExport = (format) => {
+    const token = localStorage.getItem('token');
+    const API_URL = process.env.REACT_APP_BACKEND_URL;
+    
+    const extensionMap = {
+      'excel': 'xlsx',
+      'json': 'json',
+      'pdf': 'pdf'
+    };
+    
+    const extension = extensionMap[format];
+    
+    fetch(`${API_URL}/api/organizacione-jedinice/export/${format}`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`
       }
-      
-      const blob = await response.blob();
+    })
+    .then(response => {
+      if (!response.ok) throw new Error('Export failed');
+      return response.blob();
+    })
+    .then(blob => {
       const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.style.display = 'none';
-      a.href = url;
-      a.download = `organizacione_jedinice.${config.extension}`;
-      document.body.appendChild(a);
-      a.click();
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `organizacione_jedinice.${extension}`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
       window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-    } catch (err) {
+    })
+    .catch(err => {
       console.error('Export error:', err);
-      alert('Greška pri eksportovanju podataka');
-    }
+      alert('Greška pri eksportovanju: ' + err.message);
+    });
   };
 
   if (loading) {
