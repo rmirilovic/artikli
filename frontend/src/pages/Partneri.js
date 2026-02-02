@@ -117,29 +117,23 @@ const Partneri = () => {
     return <div>Učitavanje...</div>;
   }
 
-  const token = localStorage.getItem('token');
-  const API_URL = process.env.REACT_APP_BACKEND_URL;
+  function handleExcelClick() {
+    const tkn = localStorage.getItem('token');
+    const apiUrl = process.env.REACT_APP_BACKEND_URL;
+    window.open(apiUrl + '/api/partneri/export/excel?token=' + encodeURIComponent(tkn), '_blank');
+  }
 
-  const downloadFile = (format) => {
-    const extensionMap = { 'excel': 'xlsx', 'json': 'json', 'pdf': 'pdf' };
-    const extension = extensionMap[format];
-    
-    fetch(`${API_URL}/api/partneri/export/${format}`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
-    .then(res => res.blob())
-    .then(blob => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `partneri.${extension}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    })
-    .catch(() => alert('Greška pri eksportovanju'));
-  };
+  function handleJsonClick() {
+    const tkn = localStorage.getItem('token');
+    const apiUrl = process.env.REACT_APP_BACKEND_URL;
+    window.open(apiUrl + '/api/partneri/export/json?token=' + encodeURIComponent(tkn), '_blank');
+  }
+
+  function handlePdfClick() {
+    const tkn = localStorage.getItem('token');
+    const apiUrl = process.env.REACT_APP_BACKEND_URL;
+    window.open(apiUrl + '/api/partneri/export/pdf?token=' + encodeURIComponent(tkn), '_blank');
+  }
 
   return (
     <div data-testid="partneri-page">
@@ -148,21 +142,21 @@ const Partneri = () => {
         <div className="flex space-x-2">
           <button
             type="button"
-            onClick={() => downloadFile('excel')}
+            onClick={handleExcelClick}
             className="bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 text-sm cursor-pointer"
           >
             📊 Excel
           </button>
           <button
             type="button"
-            onClick={() => downloadFile('json')}
+            onClick={handleJsonClick}
             className="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700 text-sm cursor-pointer"
           >
             📄 JSON
           </button>
           <button
             type="button"
-            onClick={() => downloadFile('pdf')}
+            onClick={handlePdfClick}
             className="bg-red-600 text-white px-3 py-2 rounded hover:bg-red-700 text-sm cursor-pointer"
           >
             📕 PDF
