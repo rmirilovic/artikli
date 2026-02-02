@@ -125,9 +125,6 @@ const Artikli = () => {
     return <div>Učitavanje...</div>;
   }
 
-  const token = localStorage.getItem('token');
-  const API_URL = process.env.REACT_APP_BACKEND_URL;
-
   function handleExcelClick() {
     alert('Excel kliknut!');
     const tkn = localStorage.getItem('token');
