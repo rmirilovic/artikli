@@ -129,6 +129,7 @@ const Artikli = () => {
   const API_URL = process.env.REACT_APP_BACKEND_URL;
 
   const downloadFile = (format) => {
+    alert('Klik registrovan za: ' + format);
     const extensionMap = { 'excel': 'xlsx', 'json': 'json', 'pdf': 'pdf' };
     const extension = extensionMap[format];
     
