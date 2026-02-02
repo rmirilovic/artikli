@@ -91,47 +91,33 @@ const OrganizacioneJedinice = () => {
     setError('');
   };
 
-  const handleExport = (format) => {
-    const token = localStorage.getItem('token');
-    const API_URL = process.env.REACT_APP_BACKEND_URL;
-    
-    const extensionMap = {
-      'excel': 'xlsx',
-      'json': 'json',
-      'pdf': 'pdf'
-    };
-    
-    const extension = extensionMap[format];
-    
-    fetch(`${API_URL}/api/organizacione-jedinice/export/${format}`, {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${token}`
-      }
-    })
-    .then(response => {
-      if (!response.ok) throw new Error('Export failed');
-      return response.blob();
-    })
-    .then(blob => {
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `organizacione_jedinice.${extension}`);
-      document.body.appendChild(link);
-      link.click();
-      link.parentNode.removeChild(link);
-      window.URL.revokeObjectURL(url);
-    })
-    .catch(err => {
-      console.error('Export error:', err);
-      alert('Greška pri eksportovanju: ' + err.message);
-    });
-  };
-
   if (loading) {
     return <div>Učitavanje...</div>;
   }
+
+  const token = localStorage.getItem('token');
+  const API_URL = process.env.REACT_APP_BACKEND_URL;
+
+  const downloadFile = (format) => {
+    const extensionMap = { 'excel': 'xlsx', 'json': 'json', 'pdf': 'pdf' };
+    const extension = extensionMap[format];
+    
+    fetch(`${API_URL}/api/organizacione-jedinice/export/${format}`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    })
+    .then(res => res.blob())
+    .then(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `organizacione_jedinice.${extension}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    })
+    .catch(() => alert('Greška pri eksportovanju'));
+  };
 
   return (
     <div data-testid="org-jedinice-page">
@@ -139,24 +125,28 @@ const OrganizacioneJedinice = () => {
         <h2 className="text-3xl font-bold text-gray-900">Šifarnik organizacionih jedinica</h2>
         <div className="flex space-x-2">
           <button
-            onClick={() => handleExport('excel')}
-            className="bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 text-sm"
+            type="button"
+            onClick={() => downloadFile('excel')}
+            className="bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 text-sm cursor-pointer"
           >
             📊 Excel
           </button>
           <button
-            onClick={() => handleExport('json')}
-            className="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700 text-sm"
+            type="button"
+            onClick={() => downloadFile('json')}
+            className="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700 text-sm cursor-pointer"
           >
             📄 JSON
           </button>
           <button
-            onClick={() => handleExport('pdf')}
-            className="bg-red-600 text-white px-3 py-2 rounded hover:bg-red-700 text-sm"
+            type="button"
+            onClick={() => downloadFile('pdf')}
+            className="bg-red-600 text-white px-3 py-2 rounded hover:bg-red-700 text-sm cursor-pointer"
           >
             📕 PDF
           </button>
           <button
+            type="button"
             onClick={() => setShowModal(true)}
             className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
             data-testid="add-jedinica-button"
