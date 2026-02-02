@@ -126,63 +126,21 @@ const Artikli = () => {
   }
 
   function handleExcelClick() {
-    alert('Excel kliknut!');
     const tkn = localStorage.getItem('token');
     const apiUrl = process.env.REACT_APP_BACKEND_URL;
-    fetch(apiUrl + '/api/artikli/export/excel', {
-      headers: { 'Authorization': 'Bearer ' + tkn }
-    })
-    .then(function(res) { return res.blob(); })
-    .then(function(blob) {
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'artikli.xlsx';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    })
-    .catch(function() { alert('Greska'); });
+    window.open(apiUrl + '/api/artikli/export/excel?token=' + encodeURIComponent(tkn), '_blank');
   }
 
   function handleJsonClick() {
-    alert('JSON kliknut!');
     const tkn = localStorage.getItem('token');
     const apiUrl = process.env.REACT_APP_BACKEND_URL;
-    fetch(apiUrl + '/api/artikli/export/json', {
-      headers: { 'Authorization': 'Bearer ' + tkn }
-    })
-    .then(function(res) { return res.blob(); })
-    .then(function(blob) {
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'artikli.json';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    })
-    .catch(function() { alert('Greska'); });
+    window.open(apiUrl + '/api/artikli/export/json?token=' + encodeURIComponent(tkn), '_blank');
   }
 
   function handlePdfClick() {
-    alert('PDF kliknut!');
     const tkn = localStorage.getItem('token');
     const apiUrl = process.env.REACT_APP_BACKEND_URL;
-    fetch(apiUrl + '/api/artikli/export/pdf', {
-      headers: { 'Authorization': 'Bearer ' + tkn }
-    })
-    .then(function(res) { return res.blob(); })
-    .then(function(blob) {
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'artikli.pdf';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    })
-    .catch(function() { alert('Greska'); });
+    window.open(apiUrl + '/api/artikli/export/pdf?token=' + encodeURIComponent(tkn), '_blank');
   }
 
   return (
