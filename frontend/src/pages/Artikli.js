@@ -121,8 +121,6 @@ const Artikli = () => {
     setError('');
   };
 
- 
-
   if (loading) {
     return <div>Učitavanje...</div>;
   }
