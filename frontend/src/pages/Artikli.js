@@ -123,34 +123,50 @@ const Artikli = () => {
 
   const handleExport = async (format) => {
     try {
-      const response = await api.get(`/artikli/export/${format}`, {
-        responseType: format === 'json' ? 'text' : 'blob'
-      });
-
-      // Map format to file extension
-      const extensionMap = {
-        'excel': 'xlsx',
-        'json': 'json',
-        'pdf': 'pdf'
+      const token = localStorage.getItem('token');
+      const API_URL = process.env.REACT_APP_BACKEND_URL;
+      
+      // Map format to correct mime type and extension
+      const formatConfig = {
+        'excel': { 
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          extension: 'xlsx'
+        },
+        'json': { 
+          mimeType: 'application/json',
+          extension: 'json'
+        },
+        'pdf': { 
+          mimeType: 'application/pdf',
+          extension: 'pdf'
+        }
       };
       
-      const extension = extensionMap[format] || format;
-
-      if (format === 'json') {
-        const blob = new Blob([response.data], { type: 'application/json' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `artikli.${extension}`;
-        a.click();
-      } else {
-        const url = window.URL.createObjectURL(new Blob([response.data]));
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `artikli.${extension}`;
-        a.click();
+      const config = formatConfig[format];
+      
+      const response = await fetch(`${API_URL}/api/artikli/export/${format}`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      if (!response.ok) {
+        throw new Error('Export failed');
       }
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = `artikli.${config.extension}`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
     } catch (err) {
+      console.error('Export error:', err);
       alert('Greška pri eksportovanju podataka');
     }
   };
