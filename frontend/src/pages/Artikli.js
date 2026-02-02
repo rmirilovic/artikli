@@ -164,33 +164,61 @@ const Artikli = () => {
     return <div>Učitavanje...</div>;
   }
 
+  const token = localStorage.getItem('token');
+  const API_URL = process.env.REACT_APP_BACKEND_URL;
+
+  const downloadFile = (format) => {
+    const extensionMap = { 'excel': 'xlsx', 'json': 'json', 'pdf': 'pdf' };
+    const extension = extensionMap[format];
+    
+    fetch(`${API_URL}/api/artikli/export/${format}`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    })
+    .then(res => res.blob())
+    .then(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `artikli.${extension}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    })
+    .catch(() => alert('Greška pri eksportovanju'));
+  };
+
   return (
     <div data-testid="artikli-page">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-3xl font-bold text-gray-900">Šifarnik artikala</h2>
         <div className="flex space-x-2">
           <button
-            onClick={() => handleExport('excel')}
-            className="bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 text-sm"
+            type="button"
+            onClick={() => downloadFile('excel')}
+            className="bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 text-sm cursor-pointer"
             data-testid="export-excel-button"
           >
             📊 Excel
           </button>
           <button
-            onClick={() => handleExport('json')}
-            className="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700 text-sm"
+            type="button"
+            onClick={() => downloadFile('json')}
+            className="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700 text-sm cursor-pointer"
             data-testid="export-json-button"
           >
             📄 JSON
           </button>
           <button
-            onClick={() => handleExport('pdf')}
-            className="bg-red-600 text-white px-3 py-2 rounded hover:bg-red-700 text-sm"
+            type="button"
+            onClick={() => downloadFile('pdf')}
+            className="bg-red-600 text-white px-3 py-2 rounded hover:bg-red-700 text-sm cursor-pointer"
             data-testid="export-pdf-button"
           >
             📕 PDF
           </button>
           <button
+            type="button"
             onClick={() => setShowModal(true)}
             className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
             data-testid="add-artikal-button"
