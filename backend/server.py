@@ -1040,6 +1040,85 @@ async def get_org_jedinice(
     return jedinice
 
 
+# Export endpoints MUST be before /{jedinica_id} to avoid route conflicts
+@api_router.get("/organizacione-jedinice/export/excel")
+async def export_org_jedinice_excel(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export org jedinice to Excel"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    jedinice = await db.organizacione_jedinice.find(query, {"_id": 0}).to_list(10000)
+    
+    excel_file = export_to_excel(jedinice, "organizacione_jedinice.xlsx")
+    
+    return StreamingResponse(
+        excel_file,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=organizacione_jedinice.xlsx"}
+    )
+
+
+@api_router.get("/organizacione-jedinice/export/json")
+async def export_org_jedinice_json(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export org jedinice to JSON"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    jedinice = await db.organizacione_jedinice.find(query, {"_id": 0}).to_list(10000)
+    
+    json_data = export_to_json(jedinice)
+    
+    return StreamingResponse(
+        iter([json_data]),
+        media_type="application/json",
+        headers={"Content-Disposition": "attachment; filename=organizacione_jedinice.json"}
+    )
+
+
+@api_router.get("/organizacione-jedinice/export/pdf")
+async def export_org_jedinice_pdf(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export org jedinice to PDF"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    jedinice = await db.organizacione_jedinice.find(query, {"_id": 0}).to_list(10000)
+    
+    pdf_file = export_to_pdf(jedinice, "Šifarnik organizacionih jedinica", "organizacione_jedinice.pdf")
+    
+    return StreamingResponse(
+        pdf_file,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "attachment; filename=organizacione_jedinice.pdf"}
+    )
+
+
 @api_router.get("/organizacione-jedinice/{jedinica_id}", response_model=OrganizacionaJedinica)
 async def get_org_jedinica(
     jedinica_id: str,
