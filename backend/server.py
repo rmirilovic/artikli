@@ -25,7 +25,7 @@ from auth import (
 )
 from utils import (
     export_to_excel, export_to_json, export_to_pdf,
-    import_from_excel, import_from_json
+    import_from_excel, import_from_json, get_excel_headers, import_from_excel_with_mapping
 )
 
 ROOT_DIR = Path(__file__).parent
