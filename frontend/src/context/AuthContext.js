@@ -35,8 +35,12 @@ export const AuthProvider = ({ children }) => {
       return;
     }
     try {
-      // Use the token directly in the request
-      const response = await api.get(`/companies/${companyId}`);
+      // Use the token directly in the request header
+      const response = await api.get(`/companies/${companyId}`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
       if (response.data && response.data.name) {
         setCompanyName(response.data.name);
       }
