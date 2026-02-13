@@ -67,6 +67,24 @@ async def get_company_by_id(company_id: str) -> Optional[dict]:
     return await db.companies.find_one({"id": company_id}, {"_id": 0})
 
 
+# Create indexes for better performance on large imports
+async def create_indexes():
+    """Create database indexes for better query performance"""
+    try:
+        await db.artikli.create_index([("sifra", 1), ("company_id", 1)], unique=True, sparse=True)
+        await db.klasifikacije.create_index([("sifra", 1), ("company_id", 1)], unique=True, sparse=True)
+        await db.partneri.create_index([("sifra", 1), ("company_id", 1)], unique=True, sparse=True)
+        await db.organizacione_jedinice.create_index([("sifra", 1), ("company_id", 1)], unique=True, sparse=True)
+        logger.info("Database indexes created successfully")
+    except Exception as e:
+        logger.warning(f"Index creation warning: {e}")
+
+
+@app.on_event("startup")
+async def startup_event():
+    await create_indexes()
+
+
 # ==================== AUTH ENDPOINTS ====================
 
 @api_router.post("/auth/register", response_model=LoginResponse)
