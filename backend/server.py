@@ -704,10 +704,15 @@ async def import_artikli_excel(
         import json as json_lib
         mapping = json_lib.loads(column_mapping) if column_mapping else {}
         
+        logger.info(f"Import mapping received: {mapping}")
+        logger.info(f"Column mapping type: {type(column_mapping)}")
+        
         if mapping:
             records = import_from_excel_with_mapping(content, mapping)
         else:
             records = import_from_excel(content)
+        
+        logger.info(f"First record after mapping: {records[0] if records else 'empty'}")
         
         imported_count = 0
         errors = []
