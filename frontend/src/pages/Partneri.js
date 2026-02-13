@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import api from '../utils/api';
+import ImportDialog from '../components/ImportDialog';
+import { useAuth } from '../context/AuthContext';
 
 const Partneri = () => {
+  const { isCompanyAdmin } = useAuth();
   const [partneri, setPartneri] = useState([]);
   const [filteredPartneri, setFilteredPartneri] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
   const [editingPartner, setEditingPartner] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [formData, setFormData] = useState({
@@ -21,6 +25,22 @@ const Partneri = () => {
     tip: 'oba'
   });
   const [error, setError] = useState('');
+
+  const requiredFields = [
+    { key: 'sifra', label: 'Šifra' },
+    { key: 'naziv', label: 'Naziv' },
+  ];
+  
+  const optionalFields = [
+    { key: 'pib', label: 'PIB' },
+    { key: 'maticni_broj', label: 'Matični broj' },
+    { key: 'adresa', label: 'Adresa' },
+    { key: 'grad', label: 'Grad' },
+    { key: 'postanski_broj', label: 'Poštanski broj' },
+    { key: 'telefon', label: 'Telefon' },
+    { key: 'email', label: 'Email' },
+    { key: 'tip', label: 'Tip (kupac/dobavljac/oba)' },
+  ];
 
   useEffect(() => {
     fetchPartneri();
