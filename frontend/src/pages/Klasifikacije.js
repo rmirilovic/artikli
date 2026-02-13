@@ -210,6 +210,16 @@ const Klasifikacije = () => {
         </div>
       </div>
 
+      <ImportDialog
+        isOpen={showImportDialog}
+        onClose={() => setShowImportDialog(false)}
+        onSuccess={fetchKlasifikacije}
+        entityName="klasifikacija"
+        apiEndpoint="/klasifikacije"
+        requiredFields={requiredFields}
+        optionalFields={optionalFields}
+      />
+
       {/* Search */}
       <div className="mb-4">
         <input
