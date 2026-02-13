@@ -16,7 +16,8 @@ from models import (
     PasswordResetToken, ForgotPasswordRequest, ResetPasswordRequest,
     Artikal, ArtikalCreate, ArtikalUpdate,
     PoslovniPartner, PoslovniPartnerCreate, PoslovniPartnerUpdate,
-    OrganizacionaJedinica, OrganizacionaJedinicaCreate, OrganizacionaJedinicaUpdate
+    OrganizacionaJedinica, OrganizacionaJedinicaCreate, OrganizacionaJedinicaUpdate,
+    Klasifikacija, KlasifikacijaCreate, KlasifikacijaUpdate
 )
 from auth import (
     get_password_hash, verify_password, create_access_token,
