@@ -154,7 +154,7 @@ const Klasifikacije = () => {
   return (
     <div data-testid="klasifikacije-page">
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-3xl font-bold text-gray-900">Šifarnik klasifikacija</h2>
+        <h2 className="text-3xl font-bold text-gray-900">Klasifikacija artikala</h2>
         <div className="flex space-x-2">
           <button
             type="button"
