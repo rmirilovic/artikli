@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import api from '../utils/api';
+import ImportDialog from '../components/ImportDialog';
+import { useAuth } from '../context/AuthContext';
 
 const Klasifikacije = () => {
+  const { isCompanyAdmin } = useAuth();
   const [klasifikacije, setKlasifikacije] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
   const [editingKlasifikacija, setEditingKlasifikacija] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState('');
@@ -13,6 +17,15 @@ const Klasifikacije = () => {
     naziv: '',
     nadklasa: ''
   });
+
+  const requiredFields = [
+    { key: 'sifra', label: 'Šifra' },
+    { key: 'naziv', label: 'Naziv' },
+  ];
+  
+  const optionalFields = [
+    { key: 'nadklasa', label: 'Nadklasa (šifra)' },
+  ];
 
   useEffect(() => {
     fetchKlasifikacije();
