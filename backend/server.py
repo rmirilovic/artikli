@@ -1501,6 +1501,117 @@ async def export_klasifikacije_pdf(
     )
 
 
+# Import endpoints for Klasifikacije
+@api_router.post("/klasifikacije/import/excel-headers")
+async def get_klasifikacije_excel_headers(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Get Excel column headers for mapping"""
+    content = await file.read()
+    try:
+        headers = get_excel_headers(content)
+        return {"headers": headers}
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Greška: {str(e)}")
+
+
+@api_router.post("/klasifikacije/import/excel")
+async def import_klasifikacije_excel(
+    file: UploadFile = File(...),
+    column_mapping: str = None,
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Import klasifikacije from Excel"""
+    if not current_user.get('company_id'):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Morate biti deo firme")
+    
+    content = await file.read()
+    try:
+        import json as json_lib
+        mapping = json_lib.loads(column_mapping) if column_mapping else {}
+        records = import_from_excel_with_mapping(content, mapping) if mapping else import_from_excel(content)
+        
+        imported_count = 0
+        errors = []
+        
+        for idx, record in enumerate(records):
+            try:
+                sifra = record.get('sifra')
+                if not sifra:
+                    errors.append(f"Red {idx + 2}: Nedostaje šifra")
+                    continue
+                
+                existing = await db.klasifikacije.find_one({"sifra": str(sifra), "company_id": current_user['company_id']})
+                
+                data = {
+                    "sifra": str(sifra),
+                    "naziv": str(record.get('naziv', '')),
+                    "nadklasa": record.get('nadklasa') if record.get('nadklasa') else None,
+                }
+                
+                if existing:
+                    data['updated_at'] = datetime.now(timezone.utc)
+                    await db.klasifikacije.update_one({"id": existing['id']}, {"$set": data})
+                else:
+                    klasifikacija = Klasifikacija(company_id=current_user['company_id'], **data)
+                    await db.klasifikacije.insert_one(klasifikacija.model_dump())
+                
+                imported_count += 1
+            except Exception as e:
+                errors.append(f"Red {idx + 2}: {str(e)}")
+        
+        return {"imported": imported_count, "errors": errors, "total": len(records)}
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Greška: {str(e)}")
+
+
+@api_router.post("/klasifikacije/import/json")
+async def import_klasifikacije_json(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Import klasifikacije from JSON"""
+    if not current_user.get('company_id'):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Morate biti deo firme")
+    
+    content = await file.read()
+    try:
+        records = import_from_json(content.decode('utf-8'))
+        imported_count = 0
+        errors = []
+        
+        for idx, record in enumerate(records):
+            try:
+                sifra = record.get('sifra')
+                if not sifra:
+                    errors.append(f"Zapis {idx + 1}: Nedostaje šifra")
+                    continue
+                
+                existing = await db.klasifikacije.find_one({"sifra": str(sifra), "company_id": current_user['company_id']})
+                
+                data = {
+                    "sifra": str(sifra),
+                    "naziv": str(record.get('naziv', '')),
+                    "nadklasa": record.get('nadklasa') if record.get('nadklasa') else None,
+                }
+                
+                if existing:
+                    data['updated_at'] = datetime.now(timezone.utc)
+                    await db.klasifikacije.update_one({"id": existing['id']}, {"$set": data})
+                else:
+                    klasifikacija = Klasifikacija(company_id=current_user['company_id'], **data)
+                    await db.klasifikacije.insert_one(klasifikacija.model_dump())
+                
+                imported_count += 1
+            except Exception as e:
+                errors.append(f"Zapis {idx + 1}: {str(e)}")
+        
+        return {"imported": imported_count, "errors": errors, "total": len(records)}
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Greška: {str(e)}")
+
+
 @api_router.get("/klasifikacije/{klasifikacija_id}", response_model=Klasifikacija)
 async def get_klasifikacija(
     klasifikacija_id: str,
