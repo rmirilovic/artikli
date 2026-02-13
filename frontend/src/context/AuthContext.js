@@ -14,7 +14,34 @@ export const useAuth = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  const [companyName, setCompanyName] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  // Update document title when company name changes
+  useEffect(() => {
+    if (companyName) {
+      document.title = `Mini ERP Sistem - ${companyName}`;
+    } else if (user) {
+      document.title = 'Mini ERP Sistem';
+    } else {
+      document.title = 'Mini ERP Sistem - Prijava';
+    }
+  }, [companyName, user]);
+
+  // Fetch company name when user has company_id
+  const fetchCompanyName = async (companyId) => {
+    if (!companyId) {
+      setCompanyName(null);
+      return;
+    }
+    try {
+      const response = await api.get(`/companies/${companyId}`);
+      setCompanyName(response.data.name);
+    } catch (error) {
+      console.error('Error fetching company:', error);
+      setCompanyName(null);
+    }
+  };
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -27,7 +54,11 @@ export const AuthProvider = ({ children }) => {
         if (decoded.exp * 1000 < Date.now()) {
           logout();
         } else {
-          setUser(JSON.parse(storedUser));
+          const parsedUser = JSON.parse(storedUser);
+          setUser(parsedUser);
+          if (parsedUser.company_id) {
+            fetchCompanyName(parsedUser.company_id);
+          }
         }
       } catch (error) {
         logout();
@@ -44,6 +75,10 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('token', access_token);
       localStorage.setItem('user', JSON.stringify(user));
       setUser(user);
+      
+      if (user.company_id) {
+        fetchCompanyName(user.company_id);
+      }
       
       return { success: true };
     } catch (error) {
@@ -63,6 +98,10 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('user', JSON.stringify(user));
       setUser(user);
       
+      if (user.company_id) {
+        fetchCompanyName(user.company_id);
+      }
+      
       return { success: true };
     } catch (error) {
       return {
@@ -76,6 +115,8 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setUser(null);
+    setCompanyName(null);
+    document.title = 'Mini ERP Sistem - Prijava';
   };
 
   const isSuperAdmin = () => user?.role === 'SUPER_ADMIN';
@@ -86,6 +127,7 @@ export const AuthProvider = ({ children }) => {
     <AuthContext.Provider
       value={{
         user,
+        companyName,
         loading,
         login,
         register,
