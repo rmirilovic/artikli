@@ -149,6 +149,15 @@ const OrganizacioneJedinice = () => {
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-3xl font-bold text-gray-900">Šifarnik organizacionih jedinica</h2>
         <div className="flex space-x-2">
+          {isCompanyAdmin() && (
+            <button
+              type="button"
+              onClick={() => setShowImportDialog(true)}
+              className="bg-purple-600 text-white px-3 py-2 rounded hover:bg-purple-700 text-sm cursor-pointer"
+            >
+              📥 Uvoz
+            </button>
+          )}
           <button
             type="button"
             onClick={handleExcelClick}
@@ -180,6 +189,16 @@ const OrganizacioneJedinice = () => {
           </button>
         </div>
       </div>
+
+      <ImportDialog
+        isOpen={showImportDialog}
+        onClose={() => setShowImportDialog(false)}
+        onSuccess={fetchJedinice}
+        entityName="organizacionih jedinica"
+        apiEndpoint="/organizacione-jedinice"
+        requiredFields={requiredFields}
+        optionalFields={optionalFields}
+      />
 
       <div className="bg-white shadow rounded-lg p-4 mb-4">
         <input
