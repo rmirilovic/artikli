@@ -25,6 +25,7 @@ const ImportDialog = ({ isOpen, onClose, onSuccess, entityName, apiEndpoint, req
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [err, setErr] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
   const inputRef = useRef();
 
   const reset = () => {
@@ -34,6 +35,7 @@ const ImportDialog = ({ isOpen, onClose, onSuccess, entityName, apiEndpoint, req
     setResult(null);
     setErr('');
     setLoading(false);
+    setSelectedFile(null);
   };
 
   const close = () => { reset(); onClose(); };
@@ -41,6 +43,7 @@ const ImportDialog = ({ isOpen, onClose, onSuccess, entityName, apiEndpoint, req
   const selectFile = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
+    setSelectedFile(f);
     setErr('');
 
     if (importType === 'json') {
@@ -68,8 +71,11 @@ const ImportDialog = ({ isOpen, onClose, onSuccess, entityName, apiEndpoint, req
   };
 
   const runImport = async (fileObj) => {
-    const f = fileObj || inputRef.current?.files[0];
-    if (!f) return;
+    const f = fileObj || selectedFile;
+    if (!f) {
+      setErr('Fajl nije izabran');
+      return;
+    }
     setLoading(true);
     setErr('');
     setStep(3);
