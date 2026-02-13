@@ -10,6 +10,7 @@ import Users from './pages/Users';
 import Artikli from './pages/Artikli';
 import Partneri from './pages/Partneri';
 import OrganizacioneJedinice from './pages/OrganizacioneJedinice';
+import Klasifikacije from './pages/Klasifikacije';
 import Settings from './pages/Settings';
 import './App.css';
 
