@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import api from '../utils/api';
+import ImportDialog from '../components/ImportDialog';
+import { useAuth } from '../context/AuthContext';
 
 const OrganizacioneJedinice = () => {
+  const { isCompanyAdmin } = useAuth();
   const [jedinice, setJedinice] = useState([]);
   const [filteredJedinice, setFilteredJedinice] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
   const [editingJedinica, setEditingJedinica] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [formData, setFormData] = useState({
@@ -14,6 +18,15 @@ const OrganizacioneJedinice = () => {
     opis: ''
   });
   const [error, setError] = useState('');
+
+  const requiredFields = [
+    { key: 'sifra', label: 'Šifra' },
+    { key: 'naziv', label: 'Naziv' },
+  ];
+  
+  const optionalFields = [
+    { key: 'opis', label: 'Opis' },
+  ];
 
   useEffect(() => {
     fetchJedinice();
