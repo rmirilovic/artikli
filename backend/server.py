@@ -667,6 +667,191 @@ async def export_artikli_pdf(
     )
 
 
+# Import endpoints for Artikli
+@api_router.post("/artikli/import/excel-headers")
+async def get_artikli_excel_headers(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Get Excel column headers for mapping"""
+    content = await file.read()
+    try:
+        headers = get_excel_headers(content)
+        return {"headers": headers}
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Greška pri čitanju Excel fajla: {str(e)}"
+        )
+
+
+@api_router.post("/artikli/import/excel")
+async def import_artikli_excel(
+    file: UploadFile = File(...),
+    column_mapping: str = None,
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Import artikli from Excel with column mapping"""
+    if not current_user.get('company_id'):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    content = await file.read()
+    
+    try:
+        import json as json_lib
+        mapping = json_lib.loads(column_mapping) if column_mapping else {}
+        
+        if mapping:
+            records = import_from_excel_with_mapping(content, mapping)
+        else:
+            records = import_from_excel(content)
+        
+        imported_count = 0
+        errors = []
+        
+        for idx, record in enumerate(records):
+            try:
+                # Get sifra from mapped field or original
+                sifra = record.get('sifra')
+                if not sifra:
+                    errors.append(f"Red {idx + 2}: Nedostaje šifra")
+                    continue
+                
+                # Check if exists
+                existing = await db.artikli.find_one({
+                    "sifra": str(sifra),
+                    "company_id": current_user['company_id']
+                })
+                
+                artikal_data = {
+                    "sifra": str(sifra),
+                    "naziv": str(record.get('naziv', '')),
+                    "jedinica_mere": str(record.get('jedinica_mere', 'kom')),
+                    "nabavna_cena": float(record.get('nabavna_cena', 0) or 0),
+                    "prodajna_cena": float(record.get('prodajna_cena', 0) or 0),
+                    "kg_jm": float(record.get('kg_jm', 0) or 0),
+                    "kolicina_za_masu": float(record.get('kolicina_za_masu', 1) or 1),
+                    "svk": record.get('svk'),
+                    "opis": record.get('opis'),
+                    "klasifikacija": record.get('klasifikacija'),
+                }
+                
+                if existing:
+                    # Update existing
+                    from datetime import datetime, timezone
+                    artikal_data['updated_at'] = datetime.now(timezone.utc)
+                    await db.artikli.update_one(
+                        {"id": existing['id']},
+                        {"$set": artikal_data}
+                    )
+                else:
+                    # Create new
+                    from models import Artikal
+                    artikal = Artikal(
+                        company_id=current_user['company_id'],
+                        **artikal_data
+                    )
+                    await db.artikli.insert_one(artikal.model_dump())
+                
+                imported_count += 1
+                
+            except Exception as e:
+                errors.append(f"Red {idx + 2}: {str(e)}")
+        
+        return {
+            "imported": imported_count,
+            "errors": errors,
+            "total": len(records)
+        }
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Greška pri uvozu: {str(e)}"
+        )
+
+
+@api_router.post("/artikli/import/json")
+async def import_artikli_json(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    """Import artikli from JSON"""
+    if not current_user.get('company_id'):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    content = await file.read()
+    
+    try:
+        records = import_from_json(content.decode('utf-8'))
+        
+        imported_count = 0
+        errors = []
+        
+        for idx, record in enumerate(records):
+            try:
+                sifra = record.get('sifra')
+                if not sifra:
+                    errors.append(f"Zapis {idx + 1}: Nedostaje šifra")
+                    continue
+                
+                existing = await db.artikli.find_one({
+                    "sifra": str(sifra),
+                    "company_id": current_user['company_id']
+                })
+                
+                artikal_data = {
+                    "sifra": str(sifra),
+                    "naziv": str(record.get('naziv', '')),
+                    "jedinica_mere": str(record.get('jedinica_mere', 'kom')),
+                    "nabavna_cena": float(record.get('nabavna_cena', 0) or 0),
+                    "prodajna_cena": float(record.get('prodajna_cena', 0) or 0),
+                    "kg_jm": float(record.get('kg_jm', 0) or 0),
+                    "kolicina_za_masu": float(record.get('kolicina_za_masu', 1) or 1),
+                    "svk": record.get('svk'),
+                    "opis": record.get('opis'),
+                    "klasifikacija": record.get('klasifikacija'),
+                }
+                
+                if existing:
+                    from datetime import datetime, timezone
+                    artikal_data['updated_at'] = datetime.now(timezone.utc)
+                    await db.artikli.update_one(
+                        {"id": existing['id']},
+                        {"$set": artikal_data}
+                    )
+                else:
+                    from models import Artikal
+                    artikal = Artikal(
+                        company_id=current_user['company_id'],
+                        **artikal_data
+                    )
+                    await db.artikli.insert_one(artikal.model_dump())
+                
+                imported_count += 1
+                
+            except Exception as e:
+                errors.append(f"Zapis {idx + 1}: {str(e)}")
+        
+        return {
+            "imported": imported_count,
+            "errors": errors,
+            "total": len(records)
+        }
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Greška pri uvozu: {str(e)}"
+        )
+
+
 @api_router.get("/artikli/{artikal_id}", response_model=Artikal)
 async def get_artikal(
     artikal_id: str,
