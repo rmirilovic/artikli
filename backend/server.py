@@ -685,10 +685,12 @@ async def get_artikli_excel_headers(
         )
 
 
+from fastapi import Form
+
 @api_router.post("/artikli/import/excel")
 async def import_artikli_excel(
     file: UploadFile = File(...),
-    column_mapping: str = None,
+    column_mapping: Optional[str] = Form(None),
     current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
 ):
     """Import artikli from Excel with column mapping"""
