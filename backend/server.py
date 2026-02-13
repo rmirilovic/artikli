@@ -305,11 +305,11 @@ async def get_companies(
 @api_router.get("/companies/{company_id}", response_model=Company)
 async def get_company(
     company_id: str,
-    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+    current_user: dict = Depends(get_current_user)
 ):
-    """Get company by ID"""
-    # Company admin can only see their own company
-    if current_user['role'] == "COMPANY_ADMIN" and current_user['company_id'] != company_id:
+    """Get company by ID - all users can see their own company"""
+    # Users can only see their own company, Super Admin can see all
+    if current_user['role'] != "SUPER_ADMIN" and current_user.get('company_id') != company_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Nemate dozvolu za pristup ovoj firmi"
