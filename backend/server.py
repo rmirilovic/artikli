@@ -1435,6 +1435,114 @@ async def export_org_jedinice_pdf(
     )
 
 
+# Import endpoints for Organizacione jedinice
+@api_router.post("/organizacione-jedinice/import/excel-headers")
+async def get_org_jedinice_excel_headers(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    content = await file.read()
+    try:
+        headers = get_excel_headers(content)
+        return {"headers": headers}
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Greška: {str(e)}")
+
+
+@api_router.post("/organizacione-jedinice/import/excel")
+async def import_org_jedinice_excel(
+    file: UploadFile = File(...),
+    column_mapping: str = None,
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    if not current_user.get('company_id'):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Morate biti deo firme")
+    
+    content = await file.read()
+    try:
+        import json as json_lib
+        mapping = json_lib.loads(column_mapping) if column_mapping else {}
+        records = import_from_excel_with_mapping(content, mapping) if mapping else import_from_excel(content)
+        
+        imported_count = 0
+        errors = []
+        
+        for idx, record in enumerate(records):
+            try:
+                sifra = record.get('sifra')
+                if not sifra:
+                    errors.append(f"Red {idx + 2}: Nedostaje šifra")
+                    continue
+                
+                existing = await db.organizacione_jedinice.find_one({"sifra": str(sifra), "company_id": current_user['company_id']})
+                
+                data = {
+                    "sifra": str(sifra),
+                    "naziv": str(record.get('naziv', '')),
+                    "opis": record.get('opis'),
+                }
+                
+                if existing:
+                    data['updated_at'] = datetime.now(timezone.utc)
+                    await db.organizacione_jedinice.update_one({"id": existing['id']}, {"$set": data})
+                else:
+                    jedinica = OrganizacionaJedinica(company_id=current_user['company_id'], **data)
+                    await db.organizacione_jedinice.insert_one(jedinica.model_dump())
+                
+                imported_count += 1
+            except Exception as e:
+                errors.append(f"Red {idx + 2}: {str(e)}")
+        
+        return {"imported": imported_count, "errors": errors, "total": len(records)}
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Greška: {str(e)}")
+
+
+@api_router.post("/organizacione-jedinice/import/json")
+async def import_org_jedinice_json(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
+):
+    if not current_user.get('company_id'):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Morate biti deo firme")
+    
+    content = await file.read()
+    try:
+        records = import_from_json(content.decode('utf-8'))
+        imported_count = 0
+        errors = []
+        
+        for idx, record in enumerate(records):
+            try:
+                sifra = record.get('sifra')
+                if not sifra:
+                    errors.append(f"Zapis {idx + 1}: Nedostaje šifra")
+                    continue
+                
+                existing = await db.organizacione_jedinice.find_one({"sifra": str(sifra), "company_id": current_user['company_id']})
+                
+                data = {
+                    "sifra": str(sifra),
+                    "naziv": str(record.get('naziv', '')),
+                    "opis": record.get('opis'),
+                }
+                
+                if existing:
+                    data['updated_at'] = datetime.now(timezone.utc)
+                    await db.organizacione_jedinice.update_one({"id": existing['id']}, {"$set": data})
+                else:
+                    jedinica = OrganizacionaJedinica(company_id=current_user['company_id'], **data)
+                    await db.organizacione_jedinice.insert_one(jedinica.model_dump())
+                
+                imported_count += 1
+            except Exception as e:
+                errors.append(f"Zapis {idx + 1}: {str(e)}")
+        
+        return {"imported": imported_count, "errors": errors, "total": len(records)}
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Greška: {str(e)}")
+
+
 @api_router.get("/organizacione-jedinice/{jedinica_id}", response_model=OrganizacionaJedinica)
 async def get_org_jedinica(
     jedinica_id: str,
