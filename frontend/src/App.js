@@ -88,6 +88,17 @@ function App() {
           />
           
           <Route
+            path="/klasifikacije"
+            element={
+              <ProtectedRoute>
+                <DashboardLayout>
+                  <Klasifikacije />
+                </DashboardLayout>
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
             path="/settings"
             element={
               <ProtectedRoute>
