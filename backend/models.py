@@ -233,3 +233,30 @@ class OrganizacionaJedinicaUpdate(BaseModel):
     naziv: Optional[str] = None
     opis: Optional[str] = None
     is_active: Optional[bool] = None
+
+
+# ==================== KLASIFIKACIJA MODELS ====================
+class Klasifikacija(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    company_id: str
+    sifra: str
+    naziv: str
+    nadklasa: Optional[str] = None  # Šifra nadređene klasifikacije, NULL = glavni nivo
+    is_active: bool = True
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: Optional[datetime] = None
+
+
+class KlasifikacijaCreate(BaseModel):
+    sifra: str
+    naziv: str
+    nadklasa: Optional[str] = None
+
+
+class KlasifikacijaUpdate(BaseModel):
+    sifra: Optional[str] = None
+    naziv: Optional[str] = None
+    nadklasa: Optional[str] = None
+    is_active: Optional[bool] = None
