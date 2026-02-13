@@ -1209,6 +1209,296 @@ async def delete_org_jedinica(
     return {"message": "Organizaciona jedinica uspešno obrisana"}
 
 
+# ==================== KLASIFIKACIJA ENDPOINTS ====================
+
+@api_router.get("/klasifikacije", response_model=List[Klasifikacija])
+async def get_klasifikacije(
+    current_user: dict = Depends(require_same_company)
+):
+    """Get all klasifikacije for user's company"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    klasifikacije = await db.klasifikacije.find(query, {"_id": 0}).to_list(10000)
+    
+    for klasifikacija in klasifikacije:
+        if isinstance(klasifikacija['created_at'], str):
+            klasifikacija['created_at'] = datetime.fromisoformat(klasifikacija['created_at'])
+        if klasifikacija.get('updated_at') and isinstance(klasifikacija['updated_at'], str):
+            klasifikacija['updated_at'] = datetime.fromisoformat(klasifikacija['updated_at'])
+    
+    return klasifikacije
+
+
+# Export endpoints MUST be before /{klasifikacija_id} to avoid route conflicts
+@api_router.get("/klasifikacije/export/excel")
+async def export_klasifikacije_excel(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export klasifikacije to Excel"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    klasifikacije = await db.klasifikacije.find(query, {"_id": 0}).to_list(10000)
+    
+    excel_file = export_to_excel(klasifikacije, "klasifikacije.xlsx")
+    
+    return StreamingResponse(
+        excel_file,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=klasifikacije.xlsx"}
+    )
+
+
+@api_router.get("/klasifikacije/export/json")
+async def export_klasifikacije_json(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export klasifikacije to JSON"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    klasifikacije = await db.klasifikacije.find(query, {"_id": 0}).to_list(10000)
+    
+    json_data = export_to_json(klasifikacije)
+    
+    return StreamingResponse(
+        iter([json_data]),
+        media_type="application/json",
+        headers={"Content-Disposition": "attachment; filename=klasifikacije.json"}
+    )
+
+
+@api_router.get("/klasifikacije/export/pdf")
+async def export_klasifikacije_pdf(
+    current_user: dict = Depends(require_same_company)
+):
+    """Export klasifikacije to PDF"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme"
+        )
+    
+    query = {}
+    if current_user['role'] != "SUPER_ADMIN":
+        query['company_id'] = current_user['company_id']
+    
+    klasifikacije = await db.klasifikacije.find(query, {"_id": 0}).to_list(10000)
+    
+    pdf_file = export_to_pdf(klasifikacije, "Šifarnik klasifikacija", "klasifikacije.pdf")
+    
+    return StreamingResponse(
+        pdf_file,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "attachment; filename=klasifikacije.pdf"}
+    )
+
+
+@api_router.get("/klasifikacije/{klasifikacija_id}", response_model=Klasifikacija)
+async def get_klasifikacija(
+    klasifikacija_id: str,
+    current_user: dict = Depends(require_same_company)
+):
+    """Get single klasifikacija by ID"""
+    klasifikacija = await db.klasifikacije.find_one({"id": klasifikacija_id}, {"_id": 0})
+    if not klasifikacija:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Klasifikacija nije pronađena"
+        )
+    
+    if current_user['role'] != "SUPER_ADMIN" and klasifikacija['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za pristup ovoj klasifikaciji"
+        )
+    
+    if isinstance(klasifikacija['created_at'], str):
+        klasifikacija['created_at'] = datetime.fromisoformat(klasifikacija['created_at'])
+    if klasifikacija.get('updated_at') and isinstance(klasifikacija['updated_at'], str):
+        klasifikacija['updated_at'] = datetime.fromisoformat(klasifikacija['updated_at'])
+    
+    return Klasifikacija(**klasifikacija)
+
+
+@api_router.post("/klasifikacije", response_model=Klasifikacija)
+async def create_klasifikacija(
+    klasifikacija_data: KlasifikacijaCreate,
+    current_user: dict = Depends(require_same_company)
+):
+    """Create new klasifikacija"""
+    if not current_user.get('company_id') and current_user['role'] != "SUPER_ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Morate biti deo firme da biste kreirali klasifikaciju"
+        )
+    
+    company_id = current_user.get('company_id')
+    if not company_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Super Admin mora da odabere firmu"
+        )
+    
+    # Check if sifra already exists for this company
+    existing = await db.klasifikacije.find_one({
+        "sifra": klasifikacija_data.sifra,
+        "company_id": company_id
+    })
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Klasifikacija sa ovom šifrom već postoji"
+        )
+    
+    # If nadklasa is provided, check if it exists
+    if klasifikacija_data.nadklasa:
+        parent = await db.klasifikacije.find_one({
+            "sifra": klasifikacija_data.nadklasa,
+            "company_id": company_id
+        })
+        if not parent:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Nadklasa sa ovom šifrom ne postoji"
+            )
+    
+    klasifikacija = Klasifikacija(
+        company_id=company_id,
+        **klasifikacija_data.model_dump()
+    )
+    
+    await db.klasifikacije.insert_one(klasifikacija.model_dump())
+    
+    return klasifikacija
+
+
+@api_router.put("/klasifikacije/{klasifikacija_id}", response_model=Klasifikacija)
+async def update_klasifikacija(
+    klasifikacija_id: str,
+    klasifikacija_data: KlasifikacijaUpdate,
+    current_user: dict = Depends(require_same_company)
+):
+    """Update klasifikacija"""
+    klasifikacija = await db.klasifikacije.find_one({"id": klasifikacija_id}, {"_id": 0})
+    if not klasifikacija:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Klasifikacija nije pronađena"
+        )
+    
+    if current_user['role'] != "SUPER_ADMIN" and klasifikacija['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za izmenu ove klasifikacije"
+        )
+    
+    # If nadklasa is being updated, validate it
+    if klasifikacija_data.nadklasa is not None:
+        if klasifikacija_data.nadklasa:
+            # Check that nadklasa exists
+            parent = await db.klasifikacije.find_one({
+                "sifra": klasifikacija_data.nadklasa,
+                "company_id": klasifikacija['company_id']
+            })
+            if not parent:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Nadklasa sa ovom šifrom ne postoji"
+                )
+            # Prevent circular reference
+            if klasifikacija_data.nadklasa == klasifikacija['sifra']:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Klasifikacija ne može biti sama sebi nadklasa"
+                )
+    
+    update_data = {k: v for k, v in klasifikacija_data.model_dump().items() if v is not None}
+    update_data['updated_at'] = datetime.now(timezone.utc)
+    
+    await db.klasifikacije.update_one(
+        {"id": klasifikacija_id},
+        {"$set": update_data}
+    )
+    
+    updated_klasifikacija = await db.klasifikacije.find_one({"id": klasifikacija_id}, {"_id": 0})
+    
+    if isinstance(updated_klasifikacija['created_at'], str):
+        updated_klasifikacija['created_at'] = datetime.fromisoformat(updated_klasifikacija['created_at'])
+    if updated_klasifikacija.get('updated_at') and isinstance(updated_klasifikacija['updated_at'], str):
+        updated_klasifikacija['updated_at'] = datetime.fromisoformat(updated_klasifikacija['updated_at'])
+    
+    return Klasifikacija(**updated_klasifikacija)
+
+
+@api_router.delete("/klasifikacije/{klasifikacija_id}")
+async def delete_klasifikacija(
+    klasifikacija_id: str,
+    current_user: dict = Depends(require_same_company)
+):
+    """Delete klasifikacija"""
+    klasifikacija = await db.klasifikacije.find_one({"id": klasifikacija_id}, {"_id": 0})
+    if not klasifikacija:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Klasifikacija nije pronađena"
+        )
+    
+    if current_user['role'] != "SUPER_ADMIN" and klasifikacija['company_id'] != current_user['company_id']:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Nemate dozvolu za brisanje ove klasifikacije"
+        )
+    
+    # Check if this klasifikacija is used as nadklasa for other klasifikacije
+    children = await db.klasifikacije.find_one({
+        "nadklasa": klasifikacija['sifra'],
+        "company_id": klasifikacija['company_id']
+    })
+    if children:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ne možete obrisati klasifikaciju koja ima podklase"
+        )
+    
+    # Check if this klasifikacija is used by any artikal
+    artikal_with_klasifikacija = await db.artikli.find_one({
+        "klasifikacija": klasifikacija['sifra'],
+        "company_id": klasifikacija['company_id']
+    })
+    if artikal_with_klasifikacija:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ne možete obrisati klasifikaciju koja se koristi u artiklima"
+        )
+    
+    await db.klasifikacije.delete_one({"id": klasifikacija_id})
+    
+    return {"message": "Klasifikacija uspešno obrisana"}
+
+
 # Include router
 app.include_router(api_router)
 
