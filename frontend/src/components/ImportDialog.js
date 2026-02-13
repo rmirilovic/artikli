@@ -1,9 +1,7 @@
 import React, { useState, useRef } from 'react';
 import api from '../utils/api';
 
-function ImportDialog(props) {
-  const { isOpen, onClose, onSuccess, entityName, apiEndpoint, requiredFields, optionalFields } = props;
-  
+const ImportDialog = ({ isOpen, onClose, onSuccess, entityName, apiEndpoint, requiredFields, optionalFields }) => {
   const [step, setStep] = useState(1);
   const [file, setFile] = useState(null);
   const [importType, setImportType] = useState('excel');
@@ -14,9 +12,22 @@ function ImportDialog(props) {
   const [error, setError] = useState('');
   const fileInputRef = useRef(null);
 
-  const allFields = requiredFields.concat(optionalFields);
+  const resetDialog = () => {
+    setStep(1);
+    setFile(null);
+    setExcelHeaders([]);
+    setColumnMapping({});
+    setResult(null);
+    setError('');
+    setImporting(false);
+  };
 
-  async function handleFileSelect(e) {
+  const handleClose = () => {
+    resetDialog();
+    onClose();
+  };
+
+  const handleFileSelect = async (e) => {
     const selectedFile = e.target.files[0];
     if (!selectedFile) return;
     
@@ -31,92 +42,56 @@ function ImportDialog(props) {
         const response = await api.post(apiEndpoint + '/import/excel-headers', formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
-        setExcelHeaders(response.data.headers);
+        const headers = response.data.headers;
+        setExcelHeaders(headers);
         
-        const autoMapping = {};
-        response.data.headers.forEach(function(header) {
-          const matchingField = allFields.find(function(f) {
-            return f.key.toLowerCase() === header.toLowerCase() ||
-                   f.label.toLowerCase() === header.toLowerCase();
-          });
-          if (matchingField) {
-            autoMapping[matchingField.key] = header;
-          }
+        // Auto-map
+        const autoMap = {};
+        const allFieldsList = [...requiredFields, ...optionalFields];
+        headers.forEach(h => {
+          const found = allFieldsList.find(f => f.key.toLowerCase() === h.toLowerCase() || f.label.toLowerCase() === h.toLowerCase());
+          if (found) autoMap[found.key] = h;
         });
-        setColumnMapping(autoMapping);
+        setColumnMapping(autoMap);
         setStep(2);
       } catch (err) {
-        setError(err.response?.data?.detail || 'Greška pri čitanju fajla');
+        setError(err.response?.data?.detail || 'Greška');
       }
     } else {
-      setStep(3);
-      handleImport(selectedFile);
+      doImport(selectedFile);
     }
-  }
+  };
 
-  async function handleImport(fileToImport) {
-    const uploadFile = fileToImport || file;
+  const doImport = async (uploadFile) => {
     setImporting(true);
+    setStep(3);
     setError('');
     
     const formData = new FormData();
-    formData.append('file', uploadFile);
-    
+    formData.append('file', uploadFile || file);
     if (importType === 'excel') {
       formData.append('column_mapping', JSON.stringify(columnMapping));
     }
     
     try {
-      const endpoint = importType === 'excel' 
-        ? apiEndpoint + '/import/excel'
-        : apiEndpoint + '/import/json';
-        
-      const response = await api.post(endpoint, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-      
+      const url = importType === 'excel' ? apiEndpoint + '/import/excel' : apiEndpoint + '/import/json';
+      const response = await api.post(url, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
       setResult(response.data);
       setStep(4);
-      
-      if (response.data.imported > 0) {
-        onSuccess();
-      }
+      if (response.data.imported > 0) onSuccess();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Greška pri uvozu');
+      setError(err.response?.data?.detail || 'Greška');
+      setStep(2);
     } finally {
       setImporting(false);
     }
-  }
+  };
 
-  function handleMappingChange(fieldKey, excelColumn) {
-    const newMapping = Object.assign({}, columnMapping);
-    newMapping[fieldKey] = excelColumn;
-    setColumnMapping(newMapping);
-  }
+  const updateMapping = (key, val) => {
+    setColumnMapping(prev => ({ ...prev, [key]: val }));
+  };
 
-  function resetDialog() {
-    setStep(1);
-    setFile(null);
-    setExcelHeaders([]);
-    setColumnMapping({});
-    setResult(null);
-    setError('');
-    setImporting(false);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  }
-
-  function handleClose() {
-    resetDialog();
-    onClose();
-  }
-
-  function canImport() {
-    return requiredFields.every(function(f) {
-      return columnMapping[f.key];
-    });
-  }
+  const canSubmit = requiredFields.every(f => columnMapping[f.key]);
 
   if (!isOpen) return null;
 
@@ -133,118 +108,69 @@ function ImportDialog(props) {
         {step === 1 && (
           <div>
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Tip fajla</label>
-              <div className="flex space-x-4">
-                <label className="flex items-center">
-                  <input type="radio" value="excel" checked={importType === 'excel'} onChange={function(e) { setImportType(e.target.value); }} className="mr-2" />
-                  Excel (.xlsx)
-                </label>
-                <label className="flex items-center">
-                  <input type="radio" value="json" checked={importType === 'json'} onChange={function(e) { setImportType(e.target.value); }} className="mr-2" />
-                  JSON (.json)
-                </label>
-              </div>
+              <label className="block text-sm font-medium mb-2">Tip fajla</label>
+              <label className="mr-4"><input type="radio" value="excel" checked={importType === 'excel'} onChange={e => setImportType(e.target.value)} className="mr-1" />Excel</label>
+              <label><input type="radio" value="json" checked={importType === 'json'} onChange={e => setImportType(e.target.value)} className="mr-1" />JSON</label>
             </div>
-            
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Izaberite fajl</label>
-              <input ref={fileInputRef} type="file" accept={importType === 'excel' ? '.xlsx,.xls' : '.json'} onChange={handleFileSelect} className="w-full px-3 py-2 border rounded" />
+              <label className="block text-sm font-medium mb-2">Fajl</label>
+              <input ref={fileInputRef} type="file" accept={importType === 'excel' ? '.xlsx,.xls' : '.json'} onChange={handleFileSelect} className="w-full border p-2 rounded" />
             </div>
-            
-            <div className="bg-gray-50 p-4 rounded">
-              <h4 className="font-medium mb-2">Obavezna polja:</h4>
-              <ul className="list-disc list-inside text-sm text-gray-600">
-                {requiredFields.map(function(f) { return <li key={f.key}>{f.label} ({f.key})</li>; })}
-              </ul>
-              {optionalFields.length > 0 && (
-                <div>
-                  <h4 className="font-medium mb-2 mt-3">Opciona polja:</h4>
-                  <ul className="list-disc list-inside text-sm text-gray-600">
-                    {optionalFields.map(function(f) { return <li key={f.key}>{f.label} ({f.key})</li>; })}
-                  </ul>
-                </div>
-              )}
+            <div className="bg-gray-50 p-3 rounded text-sm">
+              <b>Obavezna:</b> {requiredFields.map(f => f.label).join(', ')}<br/>
+              <b>Opciona:</b> {optionalFields.map(f => f.label).join(', ')}
             </div>
           </div>
         )}
 
         {step === 2 && (
           <div>
-            <h4 className="font-medium mb-4">Mapiranje kolona</h4>
-            <p className="text-sm text-gray-600 mb-4">Povežite kolone iz Excel fajla sa poljima u programu.</p>
-            
-            <div className="space-y-3 max-h-96 overflow-y-auto">
-              <h5 className="font-medium text-sm text-gray-700">Obavezna polja:</h5>
-              {requiredFields.map(function(field) {
-                return (
-                  <div key={field.key} className="flex items-center space-x-3">
-                    <label className="w-1/3 text-sm font-medium">{field.label} *</label>
-                    <select value={columnMapping[field.key] || ''} onChange={function(e) { handleMappingChange(field.key, e.target.value); }} className="flex-1 px-3 py-2 border rounded">
-                      <option value="">-- Izaberite kolonu --</option>
-                      {excelHeaders.map(function(header) { return <option key={header} value={header}>{header}</option>; })}
-                    </select>
-                  </div>
-                );
-              })}
-              
-              {optionalFields.length > 0 && (
-                <div>
-                  <h5 className="font-medium text-sm text-gray-700 mt-4">Opciona polja:</h5>
-                  {optionalFields.map(function(field) {
-                    return (
-                      <div key={field.key} className="flex items-center space-x-3 mt-2">
-                        <label className="w-1/3 text-sm">{field.label}</label>
-                        <select value={columnMapping[field.key] || ''} onChange={function(e) { handleMappingChange(field.key, e.target.value); }} className="flex-1 px-3 py-2 border rounded">
-                          <option value="">-- Ne uvozi --</option>
-                          {excelHeaders.map(function(header) { return <option key={header} value={header}>{header}</option>; })}
-                        </select>
-                      </div>
-                    );
-                  })}
+            <p className="mb-4 text-sm text-gray-600">Mapiranje kolona iz Excel fajla</p>
+            <div className="space-y-2 mb-4">
+              {requiredFields.map(f => (
+                <div key={f.key} className="flex items-center">
+                  <span className="w-1/3 font-medium">{f.label} *</span>
+                  <select value={columnMapping[f.key] || ''} onChange={e => updateMapping(f.key, e.target.value)} className="flex-1 border p-2 rounded">
+                    <option value="">-- Izaberi --</option>
+                    {excelHeaders.map(h => <option key={h} value={h}>{h}</option>)}
+                  </select>
                 </div>
-              )}
+              ))}
+              {optionalFields.map(f => (
+                <div key={f.key} className="flex items-center">
+                  <span className="w-1/3">{f.label}</span>
+                  <select value={columnMapping[f.key] || ''} onChange={e => updateMapping(f.key, e.target.value)} className="flex-1 border p-2 rounded">
+                    <option value="">-- Ne uvozi --</option>
+                    {excelHeaders.map(h => <option key={h} value={h}>{h}</option>)}
+                  </select>
+                </div>
+              ))}
             </div>
-            
-            <div className="flex justify-end space-x-3 mt-6">
-              <button type="button" onClick={function() { setStep(1); resetDialog(); }} className="px-4 py-2 text-gray-700 bg-gray-200 rounded hover:bg-gray-300">Nazad</button>
-              <button type="button" onClick={function() { handleImport(); }} disabled={!canImport()} className="px-4 py-2 text-white bg-blue-600 rounded hover:bg-blue-700 disabled:bg-gray-400">Uvezi podatke</button>
+            <div className="flex justify-end space-x-2">
+              <button onClick={resetDialog} className="px-4 py-2 bg-gray-200 rounded">Nazad</button>
+              <button onClick={() => doImport()} disabled={!canSubmit} className="px-4 py-2 bg-blue-600 text-white rounded disabled:bg-gray-400">Uvezi</button>
             </div>
           </div>
         )}
 
-        {step === 3 && importing && (
-          <div className="text-center py-8">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p>Uvoz u toku...</p>
-          </div>
-        )}
+        {step === 3 && <div className="text-center py-8"><div className="animate-spin h-10 w-10 border-4 border-blue-600 border-t-transparent rounded-full mx-auto mb-2"></div>Uvoz...</div>}
 
         {step === 4 && result && (
           <div>
-            <div className={'p-4 rounded mb-4 ' + (result.imported > 0 ? 'bg-green-100' : 'bg-yellow-100')}>
-              <h4 className="font-medium mb-2">Rezultat uvoza</h4>
-              <p>Ukupno zapisa u fajlu: {result.total}</p>
-              <p className="text-green-700">Uspešno uvezeno: {result.imported}</p>
-              {result.errors.length > 0 && <p className="text-red-700">Grešaka: {result.errors.length}</p>}
+            <div className={`p-4 rounded mb-4 ${result.imported > 0 ? 'bg-green-100' : 'bg-yellow-100'}`}>
+              <p>Ukupno: {result.total} | Uvezeno: {result.imported} | Grešaka: {result.errors?.length || 0}</p>
             </div>
-            
-            {result.errors.length > 0 && (
-              <div className="bg-red-50 p-4 rounded mb-4 max-h-48 overflow-y-auto">
-                <h5 className="font-medium text-red-700 mb-2">Greške:</h5>
-                <ul className="text-sm text-red-600 space-y-1">
-                  {result.errors.map(function(err, idx) { return <li key={idx}>{err}</li>; })}
-                </ul>
+            {result.errors?.length > 0 && (
+              <div className="bg-red-50 p-3 rounded mb-4 max-h-40 overflow-y-auto text-sm text-red-600">
+                {result.errors.map((e, i) => <div key={i}>{e}</div>)}
               </div>
             )}
-            
-            <div className="flex justify-end">
-              <button type="button" onClick={handleClose} className="px-4 py-2 text-white bg-blue-600 rounded hover:bg-blue-700">Zatvori</button>
-            </div>
+            <button onClick={handleClose} className="px-4 py-2 bg-blue-600 text-white rounded">Zatvori</button>
           </div>
         )}
       </div>
     </div>
   );
-}
+};
 
 export default ImportDialog;
