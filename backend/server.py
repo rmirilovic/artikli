@@ -713,23 +713,22 @@ async def import_artikli_excel(
             records = import_from_excel(content)
         
         logger.info(f"First record after mapping: {records[0] if records else 'empty'}")
+        logger.info(f"Total records to import: {len(records)}")
         
         imported_count = 0
         errors = []
         
+        # Batch processing for better performance with large imports
+        BATCH_SIZE = 500
+        new_records = []
+        update_operations = []
+        
         for idx, record in enumerate(records):
             try:
-                # Get sifra from mapped field or original
                 sifra = record.get('sifra')
                 if not sifra:
                     errors.append(f"Red {idx + 2}: Nedostaje šifra")
                     continue
-                
-                # Check if exists
-                existing = await db.artikli.find_one({
-                    "sifra": str(sifra),
-                    "company_id": current_user['company_id']
-                })
                 
                 artikal_data = {
                     "sifra": str(sifra),
@@ -744,32 +743,50 @@ async def import_artikli_excel(
                     "klasifikacija": record.get('klasifikacija'),
                 }
                 
+                # Check if exists
+                existing = await db.artikli.find_one({
+                    "sifra": str(sifra),
+                    "company_id": current_user['company_id']
+                }, {"id": 1})
+                
                 if existing:
-                    # Update existing
-                    from datetime import datetime, timezone
                     artikal_data['updated_at'] = datetime.now(timezone.utc)
-                    await db.artikli.update_one(
-                        {"id": existing['id']},
-                        {"$set": artikal_data}
-                    )
+                    update_operations.append({
+                        "filter": {"id": existing['id']},
+                        "update": {"$set": artikal_data}
+                    })
                 else:
-                    # Create new
                     from models import Artikal
                     artikal = Artikal(
                         company_id=current_user['company_id'],
                         **artikal_data
                     )
-                    await db.artikli.insert_one(artikal.model_dump())
+                    new_records.append(artikal.model_dump())
                 
                 imported_count += 1
                 
             except Exception as e:
                 errors.append(f"Red {idx + 2}: {str(e)}")
         
+        # Batch insert new records
+        if new_records:
+            for i in range(0, len(new_records), BATCH_SIZE):
+                batch = new_records[i:i+BATCH_SIZE]
+                await db.artikli.insert_many(batch)
+                logger.info(f"Inserted batch {i//BATCH_SIZE + 1}: {len(batch)} records")
+        
+        # Batch update existing records
+        if update_operations:
+            for op in update_operations:
+                await db.artikli.update_one(op["filter"], op["update"])
+        
+        logger.info(f"Import complete: {imported_count} records, {len(errors)} errors")
+        
         return {
             "imported": imported_count,
-            "errors": errors,
-            "total": len(records)
+            "errors": errors[:100],  # Limit errors to first 100 to avoid huge response
+            "total": len(records),
+            "errors_total": len(errors)
         }
         
     except Exception as e:
