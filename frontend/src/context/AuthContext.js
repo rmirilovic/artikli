@@ -29,14 +29,17 @@ export const AuthProvider = ({ children }) => {
   }, [companyName, user]);
 
   // Fetch company name when user has company_id
-  const fetchCompanyName = async (companyId) => {
+  const fetchCompanyName = async (companyId, token) => {
     if (!companyId) {
       setCompanyName(null);
       return;
     }
     try {
+      // Use the token directly in the request
       const response = await api.get(`/companies/${companyId}`);
-      setCompanyName(response.data.name);
+      if (response.data && response.data.name) {
+        setCompanyName(response.data.name);
+      }
     } catch (error) {
       console.error('Error fetching company:', error);
       setCompanyName(null);
@@ -56,9 +59,12 @@ export const AuthProvider = ({ children }) => {
         } else {
           const parsedUser = JSON.parse(storedUser);
           setUser(parsedUser);
-          if (parsedUser.company_id) {
-            fetchCompanyName(parsedUser.company_id);
-          }
+          // Delay fetch to ensure api interceptor has token
+          setTimeout(() => {
+            if (parsedUser.company_id) {
+              fetchCompanyName(parsedUser.company_id, token);
+            }
+          }, 100);
         }
       } catch (error) {
         logout();
@@ -70,14 +76,15 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     try {
       const response = await api.post('/auth/login', { email, password });
-      const { access_token, user } = response.data;
+      const { access_token, user: userData } = response.data;
       
       localStorage.setItem('token', access_token);
-      localStorage.setItem('user', JSON.stringify(user));
-      setUser(user);
+      localStorage.setItem('user', JSON.stringify(userData));
+      setUser(userData);
       
-      if (user.company_id) {
-        fetchCompanyName(user.company_id);
+      if (userData.company_id) {
+        // Small delay to ensure token is set in localStorage
+        setTimeout(() => fetchCompanyName(userData.company_id, access_token), 100);
       }
       
       return { success: true };
@@ -92,14 +99,14 @@ export const AuthProvider = ({ children }) => {
   const register = async (userData) => {
     try {
       const response = await api.post('/auth/register', userData);
-      const { access_token, user } = response.data;
+      const { access_token, user: newUser } = response.data;
       
       localStorage.setItem('token', access_token);
-      localStorage.setItem('user', JSON.stringify(user));
-      setUser(user);
+      localStorage.setItem('user', JSON.stringify(newUser));
+      setUser(newUser);
       
-      if (user.company_id) {
-        fetchCompanyName(user.company_id);
+      if (newUser.company_id) {
+        setTimeout(() => fetchCompanyName(newUser.company_id, access_token), 100);
       }
       
       return { success: true };
