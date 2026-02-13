@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import api from '../utils/api';
 import { formatCurrency, formatQuantity, parseNumber, formatDateTime, validateNumberInput } from '../utils/format';
+import ImportDialog from '../components/ImportDialog';
+import { useAuth } from '../context/AuthContext';
 
 const Artikli = () => {
+  const { isCompanyAdmin } = useAuth();
   const [artikli, setArtikli] = useState([]);
   const [filteredArtikli, setFilteredArtikli] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
   const [editingArtikal, setEditingArtikal] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [formData, setFormData] = useState({
@@ -22,6 +26,22 @@ const Artikli = () => {
     klasifikacija: ''
   });
   const [error, setError] = useState('');
+
+  const artikliRequiredFields = [
+    { key: 'sifra', label: 'Šifra' },
+    { key: 'naziv', label: 'Naziv' },
+  ];
+  
+  const artikliOptionalFields = [
+    { key: 'jedinica_mere', label: 'Jedinica mere' },
+    { key: 'nabavna_cena', label: 'Nabavna cena' },
+    { key: 'prodajna_cena', label: 'Prodajna cena' },
+    { key: 'kg_jm', label: 'Kg po JM' },
+    { key: 'kolicina_za_masu', label: 'Količina za masu' },
+    { key: 'svk', label: 'SVK' },
+    { key: 'opis', label: 'Opis' },
+    { key: 'klasifikacija', label: 'Klasifikacija' },
+  ];
 
   useEffect(() => {
     fetchArtikli();
