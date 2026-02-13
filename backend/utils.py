@@ -300,18 +300,24 @@ def import_from_excel_with_mapping(file_content: bytes, column_mapping: dict) ->
     # Convert NaN to None
     df = df.where(pd.notnull(df), None)
     
+    # Normalize column names (strip whitespace)
+    df.columns = df.columns.str.strip()
+    
     result = []
     for _, row in df.iterrows():
         record = {}
         for program_field, excel_column in column_mapping.items():
-            if excel_column and excel_column in df.columns:
-                value = row[excel_column]
-                # Convert numpy types to Python types
-                if pd.isna(value):
-                    value = None
-                elif hasattr(value, 'item'):
-                    value = value.item()
-                record[program_field] = value
+            if excel_column:
+                # Strip whitespace from excel_column too
+                excel_column = excel_column.strip()
+                if excel_column in df.columns:
+                    value = row[excel_column]
+                    # Convert numpy types to Python types
+                    if pd.isna(value):
+                        value = None
+                    elif hasattr(value, 'item'):
+                        value = value.item()
+                    record[program_field] = value
         result.append(record)
     
     return result
