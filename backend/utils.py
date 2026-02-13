@@ -269,9 +269,49 @@ def export_to_pdf(data: List[dict], title: str = "Izveštaj", filename: str = "e
 def import_from_excel(file_content: bytes) -> List[dict]:
     """Import data from Excel file"""
     df = pd.read_excel(io.BytesIO(file_content))
+    # Convert NaN to None
+    df = df.where(pd.notnull(df), None)
     return df.to_dict('records')
 
 
 def import_from_json(file_content: str) -> List[dict]:
     """Import data from JSON file"""
     return json.loads(file_content)
+
+
+def get_excel_headers(file_content: bytes) -> List[str]:
+    """Get column headers from Excel file"""
+    df = pd.read_excel(io.BytesIO(file_content), nrows=0)
+    return list(df.columns)
+
+
+def import_from_excel_with_mapping(file_content: bytes, column_mapping: dict) -> List[dict]:
+    """Import data from Excel file with column mapping
+    
+    Args:
+        file_content: Excel file content as bytes
+        column_mapping: Dict mapping program fields to Excel column names
+                       e.g., {"sifra": "Šifra artikla", "naziv": "Naziv"}
+    
+    Returns:
+        List of dicts with mapped field names
+    """
+    df = pd.read_excel(io.BytesIO(file_content))
+    # Convert NaN to None
+    df = df.where(pd.notnull(df), None)
+    
+    result = []
+    for _, row in df.iterrows():
+        record = {}
+        for program_field, excel_column in column_mapping.items():
+            if excel_column and excel_column in df.columns:
+                value = row[excel_column]
+                # Convert numpy types to Python types
+                if pd.isna(value):
+                    value = None
+                elif hasattr(value, 'item'):
+                    value = value.item()
+                record[program_field] = value
+        result.append(record)
+    
+    return result
