@@ -1106,7 +1106,7 @@ async def get_partneri_excel_headers(
 @api_router.post("/partneri/import/excel")
 async def import_partneri_excel(
     file: UploadFile = File(...),
-    column_mapping: str = None,
+    column_mapping: Optional[str] = Form(None),
     current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
 ):
     if not current_user.get('company_id'):
@@ -1457,7 +1457,7 @@ async def get_org_jedinice_excel_headers(
 @api_router.post("/organizacione-jedinice/import/excel")
 async def import_org_jedinice_excel(
     file: UploadFile = File(...),
-    column_mapping: str = None,
+    column_mapping: Optional[str] = Form(None),
     current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
 ):
     if not current_user.get('company_id'):
@@ -1762,7 +1762,7 @@ async def get_klasifikacije_excel_headers(
 @api_router.post("/klasifikacije/import/excel")
 async def import_klasifikacije_excel(
     file: UploadFile = File(...),
-    column_mapping: str = None,
+    column_mapping: Optional[str] = Form(None),
     current_user: dict = Depends(require_role(["SUPER_ADMIN", "COMPANY_ADMIN"]))
 ):
     """Import klasifikacije from Excel"""
