@@ -80,6 +80,7 @@ const Artikli = () => {
       ...formData,
       nabavna_cena: parseNumber(formData.nabavna_cena),
       prodajna_cena: parseNumber(formData.prodajna_cena),
+      pdv: parseNumber(formData.pdv),
       kg_jm: parseNumber(formData.kg_jm),
       kolicina_za_masu: parseNumber(formData.kolicina_za_masu)
     };
@@ -117,6 +118,7 @@ const Artikli = () => {
       jedinica_mere: artikal.jedinica_mere,
       nabavna_cena: formatCurrency(artikal.nabavna_cena || 0),
       prodajna_cena: formatCurrency(artikal.prodajna_cena || 0),
+      pdv: artikal.pdv != null ? String(artikal.pdv) : '20',
       kg_jm: formatQuantity(artikal.kg_jm || 0),
       kolicina_za_masu: formatQuantity(artikal.kolicina_za_masu || 1),
       svk: artikal.svk || '',
@@ -133,6 +135,7 @@ const Artikli = () => {
       jedinica_mere: 'kom',
       nabavna_cena: '',
       prodajna_cena: '',
+      pdv: '20',
       kg_jm: '',
       kolicina_za_masu: '1',
       svk: '',
@@ -141,6 +144,16 @@ const Artikli = () => {
     });
     setEditingArtikal(null);
     setError('');
+  };
+
+  // Format PDV for display (20.0 -> "20", 10.5 -> "10,5")
+  const formatPdv = (value) => {
+    if (value == null) return '-';
+    const num = parseFloat(value);
+    if (Number.isInteger(num)) {
+      return String(num);
+    }
+    return num.toFixed(1).replace('.', ',');
   };
 
   if (loading) {
