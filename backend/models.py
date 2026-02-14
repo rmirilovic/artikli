@@ -123,6 +123,7 @@ class Artikal(BaseModel):
     jedinica_mere: str  # kom, kg, l, m, itd.
     nabavna_cena: float = 0.0
     prodajna_cena: float = 0.0
+    pdv: float = 20.0  # PDV procenat (npr. 20.0 za 20%)
     kg_jm: float = 0.0  # Masa u kg po jedinici mere
     kolicina_za_masu: float = 1.0  # Količina za obračun mase
     svk: Optional[str] = None  # Standardna Vrsta Knjiženja: 1-Roba, 2-Materijal, 6-Rezervni delovi, 9-Gotovi proizvodi
@@ -139,6 +140,7 @@ class ArtikalCreate(BaseModel):
     jedinica_mere: str
     nabavna_cena: float = 0.0
     prodajna_cena: float = 0.0
+    pdv: float = 20.0
     kg_jm: float = 0.0
     kolicina_za_masu: float = 1.0
     svk: Optional[str] = None
@@ -152,6 +154,7 @@ class ArtikalUpdate(BaseModel):
     jedinica_mere: Optional[str] = None
     nabavna_cena: Optional[float] = None
     prodajna_cena: Optional[float] = None
+    pdv: Optional[float] = None
     kg_jm: Optional[float] = None
     kolicina_za_masu: Optional[float] = None
     svk: Optional[str] = None
