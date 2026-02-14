@@ -781,6 +781,7 @@ async def import_artikli_excel(
                     "jedinica_mere": str(record.get('jedinica_mere', 'kom') or 'kom'),
                     "nabavna_cena": parse_decimal(record.get('nabavna_cena'), 0.0),
                     "prodajna_cena": parse_decimal(record.get('prodajna_cena'), 0.0),
+                    "pdv": parse_decimal(record.get('pdv'), 20.0),
                     "kg_jm": parse_decimal(record.get('kg_jm'), 0.0),
                     "kolicina_za_masu": parse_decimal(record.get('kolicina_za_masu'), 1.0),
                     "svk": str(record.get('svk')) if record.get('svk') else None,
