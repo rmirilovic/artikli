@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {jwtDecode} from 'jwt-decode';
 import api from '../utils/api';
 
@@ -29,13 +29,12 @@ export const AuthProvider = ({ children }) => {
   }, [companyName, user]);
 
   // Fetch company name when user has company_id
-  const fetchCompanyName = async (companyId, token) => {
+  const fetchCompanyName = useCallback(async (companyId, token) => {
     if (!companyId) {
       setCompanyName(null);
       return;
     }
     try {
-      // Use the token directly in the request header
       const response = await api.get(`/companies/${companyId}`, {
         headers: {
           Authorization: `Bearer ${token}`
@@ -48,34 +47,36 @@ export const AuthProvider = ({ children }) => {
       console.error('Error fetching company:', error);
       setCompanyName(null);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    const storedUser = localStorage.getItem('user');
-    
-    if (token && storedUser) {
-      try {
-        const decoded = jwtDecode(token);
-        // Check if token expired
-        if (decoded.exp * 1000 < Date.now()) {
-          logout();
-        } else {
-          const parsedUser = JSON.parse(storedUser);
-          setUser(parsedUser);
-          // Delay fetch to ensure api interceptor has token
-          setTimeout(() => {
+    const initAuth = async () => {
+      const token = localStorage.getItem('token');
+      const storedUser = localStorage.getItem('user');
+      
+      if (token && storedUser) {
+        try {
+          const decoded = jwtDecode(token);
+          // Check if token expired
+          if (decoded.exp * 1000 < Date.now()) {
+            logout();
+          } else {
+            const parsedUser = JSON.parse(storedUser);
+            setUser(parsedUser);
+            // Fetch company name immediately with the token
             if (parsedUser.company_id) {
-              fetchCompanyName(parsedUser.company_id, token);
+              await fetchCompanyName(parsedUser.company_id, token);
             }
-          }, 100);
+          }
+        } catch (error) {
+          logout();
         }
-      } catch (error) {
-        logout();
       }
-    }
-    setLoading(false);
-  }, []);
+      setLoading(false);
+    };
+    
+    initAuth();
+  }, [fetchCompanyName]);
 
   const login = async (email, password) => {
     try {
@@ -86,9 +87,9 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('user', JSON.stringify(userData));
       setUser(userData);
       
+      // Fetch company name immediately after login
       if (userData.company_id) {
-        // Small delay to ensure token is set in localStorage
-        setTimeout(() => fetchCompanyName(userData.company_id, access_token), 100);
+        await fetchCompanyName(userData.company_id, access_token);
       }
       
       return { success: true };
@@ -110,7 +111,7 @@ export const AuthProvider = ({ children }) => {
       setUser(newUser);
       
       if (newUser.company_id) {
-        setTimeout(() => fetchCompanyName(newUser.company_id, access_token), 100);
+        await fetchCompanyName(newUser.company_id, access_token);
       }
       
       return { success: true };
