@@ -17,10 +17,10 @@ const DashboardLayout = ({ children }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Header */}
-      <header className="bg-white shadow-sm" data-testid="dashboard-header">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+    <div className="h-screen flex flex-col overflow-hidden bg-gray-100">
+      {/* Fixed Header */}
+      <header className="flex-shrink-0 bg-white shadow-sm z-20" data-testid="dashboard-header">
+        <div className="px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
           <div className="flex items-center space-x-3">
             <h1 className="text-2xl font-bold text-gray-900">Mini ERP Sistem</h1>
             {companyName && (
@@ -47,10 +47,10 @@ const DashboardLayout = ({ children }) => {
         </div>
       </header>
 
-      <div className="flex">
-        {/* Sidebar */}
-        <aside className="w-64 bg-blue-900 min-h-screen shadow-lg" data-testid="sidebar">
-          <nav className="mt-5 px-2">
+      <div className="flex flex-1 overflow-hidden">
+        {/* Fixed Sidebar */}
+        <aside className="flex-shrink-0 w-64 bg-blue-900 shadow-lg overflow-y-auto" data-testid="sidebar">
+          <nav className="mt-5 px-2 pb-4">
             <Link
               to="/dashboard"
               className={`group flex items-center px-2 py-2 text-sm font-medium rounded-md text-white hover:bg-blue-700 ${isActive('/dashboard')}`}
@@ -153,8 +153,8 @@ const DashboardLayout = ({ children }) => {
           </nav>
         </aside>
 
-        {/* Main content */}
-        <main className="flex-1 p-8">
+        {/* Scrollable Main Content */}
+        <main className="flex-1 overflow-auto p-8">
           {children}
         </main>
       </div>
