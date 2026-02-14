@@ -338,86 +338,78 @@ const Klasifikacije = () => {
   }
 
   return (
-    <div data-testid="klasifikacije-page">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-3xl font-bold text-gray-900">Klasifikacija artikala</h2>
-        <div className="flex space-x-2">
-          {isCompanyAdmin() && (
+    <div data-testid="klasifikacije-page" className="h-full flex flex-col">
+      {/* Fixed Page Header */}
+      <div className="flex-shrink-0 bg-gray-100 pb-4">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-3xl font-bold text-gray-900">Klasifikacija artikala</h2>
+          <div className="flex space-x-2">
+            {isCompanyAdmin() && (
+              <button
+                type="button"
+                onClick={() => setShowImportDialog(true)}
+                className="bg-purple-600 text-white px-3 py-2 rounded hover:bg-purple-700 text-sm cursor-pointer"
+              >
+                Uvoz
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setShowImportDialog(true)}
-              className="bg-purple-600 text-white px-3 py-2 rounded hover:bg-purple-700 text-sm cursor-pointer"
+              onClick={handleExcelClick}
+              className="bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 text-sm cursor-pointer"
             >
-              Uvoz
+              Excel
             </button>
-          )}
-          <button
-            type="button"
-            onClick={handleExcelClick}
-            className="bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 text-sm cursor-pointer"
-          >
-            Excel
-          </button>
-          <button
-            type="button"
-            onClick={handleJsonClick}
-            className="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700 text-sm cursor-pointer"
-          >
-            JSON
-          </button>
-          <button
-            type="button"
-            onClick={handlePdfClick}
-            className="bg-red-600 text-white px-3 py-2 rounded hover:bg-red-700 text-sm cursor-pointer"
-          >
-            PDF
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowModal(true)}
-            className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-            data-testid="add-klasifikacija-button"
-          >
-            + Dodaj klasifikaciju
-          </button>
+            <button
+              type="button"
+              onClick={handleJsonClick}
+              className="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700 text-sm cursor-pointer"
+            >
+              JSON
+            </button>
+            <button
+              type="button"
+              onClick={handlePdfClick}
+              className="bg-red-600 text-white px-3 py-2 rounded hover:bg-red-700 text-sm cursor-pointer"
+            >
+              PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowModal(true)}
+              className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+              data-testid="add-klasifikacija-button"
+            >
+              + Dodaj klasifikaciju
+            </button>
+          </div>
         </div>
-      </div>
 
-      <ImportDialog
-        isOpen={showImportDialog}
-        onClose={() => setShowImportDialog(false)}
-        onSuccess={fetchKlasifikacije}
-        entityName="klasifikacija"
-        apiEndpoint="/klasifikacije"
-        requiredFields={requiredFields}
-        optionalFields={optionalFields}
-      />
-
-      {/* Controls */}
-      <div className="mb-4 flex flex-wrap gap-4 items-center">
-        {/* Search */}
-        <input
-          type="text"
-          placeholder="Pretraži po šifri ili nazivu..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="flex-1 min-w-[250px] max-w-md px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
-        
-        {/* View Mode Toggle */}
-        <div className="flex items-center bg-gray-100 rounded-lg p-1">
-          <button
-            onClick={() => setViewMode('tree')}
-            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-              viewMode === 'tree' 
-                ? 'bg-white text-blue-600 shadow-sm' 
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            Stablo
-          </button>
-          <button
-            onClick={() => setViewMode('flat')}
+        {/* Controls */}
+        <div className="flex flex-wrap gap-4 items-center">
+          {/* Search */}
+          <input
+            type="text"
+            placeholder="Pretraži po šifri ili nazivu..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="flex-1 min-w-[250px] max-w-md px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+          />
+          
+          {/* View Mode Toggle */}
+          <div className="flex items-center bg-gray-200 rounded-lg p-1">
+            <button
+              onClick={() => setViewMode('tree')}
+              className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                viewMode === 'tree' 
+                  ? 'bg-white text-blue-600 shadow-sm' 
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Stablo
+            </button>
+            <button
+              onClick={() => setViewMode('flat')}
             className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
               viewMode === 'flat' 
                 ? 'bg-white text-blue-600 shadow-sm' 
