@@ -296,7 +296,8 @@ def import_from_excel_with_mapping(file_content: bytes, column_mapping: dict) ->
     Returns:
         List of dicts with mapped field names
     """
-    df = pd.read_excel(io.BytesIO(file_content))
+    # Read Excel with all columns as strings to preserve leading zeros
+    df = pd.read_excel(io.BytesIO(file_content), dtype=str)
     # Convert NaN to None
     df = df.where(pd.notnull(df), None)
     
@@ -312,25 +313,9 @@ def import_from_excel_with_mapping(file_content: bytes, column_mapping: dict) ->
                 excel_column = excel_column.strip()
                 if excel_column in df.columns:
                     value = row[excel_column]
-                    # Convert numpy types to Python types
-                    if pd.isna(value):
+                    # Keep value as-is (string), just handle None/NaN
+                    if pd.isna(value) or value is None or value == '' or value == 'nan':
                         value = None
-                    elif hasattr(value, 'item'):
-                        value = value.item()
-                    
-                    # Convert numeric values to string for sifra/nadklasa fields
-                    # This handles cases where Excel stores codes as numbers (1, 11, 111)
-                    if value is not None and program_field in ['sifra', 'nadklasa', 'nadklasa_id']:
-                        # Convert to string, removing .0 from floats
-                        if isinstance(value, float):
-                            # Check if it's a whole number
-                            if value == int(value):
-                                value = str(int(value))
-                            else:
-                                value = str(value)
-                        else:
-                            value = str(value)
-                    
                     record[program_field] = value
         result.append(record)
     
