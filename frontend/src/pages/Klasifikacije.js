@@ -450,6 +450,7 @@ const Klasifikacije = () => {
           )}
         </div>
       </div>
+      </div>
 
       <ImportDialog
         isOpen={showImportDialog}
