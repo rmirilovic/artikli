@@ -317,6 +317,20 @@ def import_from_excel_with_mapping(file_content: bytes, column_mapping: dict) ->
                         value = None
                     elif hasattr(value, 'item'):
                         value = value.item()
+                    
+                    # Convert numeric values to string for sifra/nadklasa fields
+                    # This handles cases where Excel stores codes as numbers (1, 11, 111)
+                    if value is not None and program_field in ['sifra', 'nadklasa', 'nadklasa_id']:
+                        # Convert to string, removing .0 from floats
+                        if isinstance(value, float):
+                            # Check if it's a whole number
+                            if value == int(value):
+                                value = str(int(value))
+                            else:
+                                value = str(value)
+                        else:
+                            value = str(value)
+                    
                     record[program_field] = value
         result.append(record)
     
