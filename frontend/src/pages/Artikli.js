@@ -447,6 +447,25 @@ const Artikli = () => {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
+                    PDV%
+                  </label>
+                  <input
+                    type="text"
+                    className="w-full border border-gray-300 rounded px-3 py-2"
+                    value={formData.pdv}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (validateNumberInput(value)) {
+                        setFormData({ ...formData, pdv: value });
+                      }
+                    }}
+                    placeholder="npr. 20"
+                    data-testid="artikal-pdv-input"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Procenat PDV-a (npr. 20, 10, 0)</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
                     Kg/JM (Masa po jedinici mere)
                   </label>
                   <input
