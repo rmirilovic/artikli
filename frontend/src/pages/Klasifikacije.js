@@ -1,7 +1,111 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import api from '../utils/api';
 import ImportDialog from '../components/ImportDialog';
 import { useAuth } from '../context/AuthContext';
+
+// TreeView Node Component
+const TreeNode = ({ 
+  node, 
+  childrenMap, 
+  level, 
+  expandedNodes, 
+  toggleNode, 
+  onEdit, 
+  onDelete,
+  getNazivNadklase 
+}) => {
+  const hasChildren = childrenMap[node.sifra] && childrenMap[node.sifra].length > 0;
+  const isExpanded = expandedNodes.has(node.sifra);
+  const children = childrenMap[node.sifra] || [];
+
+  return (
+    <>
+      <tr className="hover:bg-gray-50 transition-colors">
+        <td className="px-6 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+          <div className="flex items-center" style={{ paddingLeft: `${level * 24}px` }}>
+            {hasChildren ? (
+              <button
+                onClick={() => toggleNode(node.sifra)}
+                className="mr-2 w-5 h-5 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-200 rounded"
+                data-testid={`toggle-${node.sifra}`}
+              >
+                {isExpanded ? (
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                ) : (
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                )}
+              </button>
+            ) : (
+              <span className="mr-2 w-5 h-5 flex items-center justify-center text-gray-300">
+                <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="4" />
+                </svg>
+              </span>
+            )}
+            <span className={hasChildren ? 'font-semibold' : ''}>{node.sifra}</span>
+          </div>
+        </td>
+        <td className="px-6 py-3 text-sm text-gray-900">
+          <span className={hasChildren ? 'font-semibold' : ''}>{node.naziv}</span>
+          {hasChildren && (
+            <span className="ml-2 text-xs text-gray-400">
+              ({children.length} podklasa)
+            </span>
+          )}
+        </td>
+        <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-500">
+          {node.nadklasa ? (
+            <span className="text-gray-600">{node.nadklasa}</span>
+          ) : (
+            <span className="text-gray-400">-</span>
+          )}
+        </td>
+        <td className="px-6 py-3 whitespace-nowrap text-sm">
+          {level === 0 ? (
+            <span className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded-full font-medium">
+              Glavni nivo
+            </span>
+          ) : (
+            <span className="px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded-full">
+              Nivo {level + 1}
+            </span>
+          )}
+        </td>
+        <td className="px-6 py-3 whitespace-nowrap text-right text-sm font-medium">
+          <button
+            onClick={() => onEdit(node)}
+            className="text-indigo-600 hover:text-indigo-900 mr-4"
+          >
+            Izmeni
+          </button>
+          <button
+            onClick={() => onDelete(node.id)}
+            className="text-red-600 hover:text-red-900"
+          >
+            Obriši
+          </button>
+        </td>
+      </tr>
+      {isExpanded && children.map(child => (
+        <TreeNode
+          key={child.id}
+          node={child}
+          childrenMap={childrenMap}
+          level={level + 1}
+          expandedNodes={expandedNodes}
+          toggleNode={toggleNode}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          getNazivNadklase={getNazivNadklase}
+        />
+      ))}
+    </>
+  );
+};
 
 const Klasifikacije = () => {
   const { isCompanyAdmin } = useAuth();
@@ -12,6 +116,8 @@ const Klasifikacije = () => {
   const [editingKlasifikacija, setEditingKlasifikacija] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState('');
+  const [expandedNodes, setExpandedNodes] = useState(new Set());
+  const [viewMode, setViewMode] = useState('tree'); // 'tree' or 'flat'
   const [formData, setFormData] = useState({
     sifra: '',
     naziv: '',
@@ -40,6 +146,87 @@ const Klasifikacije = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Build hierarchy data
+  const { rootKlasifikacije, childrenMap, allSifre } = useMemo(() => {
+    const childrenMap = {};
+    const allSifre = new Set();
+    
+    klasifikacije.forEach(k => {
+      allSifre.add(k.sifra);
+      if (k.nadklasa) {
+        if (!childrenMap[k.nadklasa]) {
+          childrenMap[k.nadklasa] = [];
+        }
+        childrenMap[k.nadklasa].push(k);
+      }
+    });
+
+    // Sort children by sifra
+    Object.keys(childrenMap).forEach(key => {
+      childrenMap[key].sort((a, b) => a.sifra.localeCompare(b.sifra));
+    });
+
+    const rootKlasifikacije = klasifikacije
+      .filter(k => !k.nadklasa)
+      .sort((a, b) => a.sifra.localeCompare(b.sifra));
+
+    return { rootKlasifikacije, childrenMap, allSifre };
+  }, [klasifikacije]);
+
+  // Filter for search
+  const filteredRootKlasifikacije = useMemo(() => {
+    if (!searchTerm) return rootKlasifikacije;
+    
+    const term = searchTerm.toLowerCase();
+    
+    // Find all matching items
+    const matchingItems = klasifikacije.filter(k =>
+      k.sifra.toLowerCase().includes(term) ||
+      k.naziv.toLowerCase().includes(term)
+    );
+
+    // Get all ancestors of matching items
+    const relevantSifre = new Set();
+    matchingItems.forEach(item => {
+      relevantSifre.add(item.sifra);
+      // Add all ancestors
+      let current = item;
+      while (current.nadklasa) {
+        relevantSifre.add(current.nadklasa);
+        current = klasifikacije.find(k => k.sifra === current.nadklasa);
+        if (!current) break;
+      }
+    });
+
+    // Auto-expand when searching
+    if (searchTerm) {
+      setExpandedNodes(new Set(relevantSifre));
+    }
+
+    return rootKlasifikacije.filter(k => relevantSifre.has(k.sifra));
+  }, [rootKlasifikacije, searchTerm, klasifikacije]);
+
+  const toggleNode = (sifra) => {
+    setExpandedNodes(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(sifra)) {
+        newSet.delete(sifra);
+      } else {
+        newSet.add(sifra);
+      }
+      return newSet;
+    });
+  };
+
+  const expandAll = () => {
+    const allParentSifre = Object.keys(childrenMap);
+    setExpandedNodes(new Set(allParentSifre));
+  };
+
+  const collapseAll = () => {
+    setExpandedNodes(new Set());
   };
 
   const handleSubmit = async (e) => {
@@ -97,28 +284,6 @@ const Klasifikacije = () => {
     setError('');
   };
 
-  const filteredKlasifikacije = klasifikacije.filter(k =>
-    k.sifra.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    k.naziv.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  // Build hierarchy for display
-  const getKlasifikacijeHierarchy = () => {
-    const rootKlasifikacije = filteredKlasifikacije.filter(k => !k.nadklasa);
-    const childrenMap = {};
-    
-    filteredKlasifikacije.forEach(k => {
-      if (k.nadklasa) {
-        if (!childrenMap[k.nadklasa]) {
-          childrenMap[k.nadklasa] = [];
-        }
-        childrenMap[k.nadklasa].push(k);
-      }
-    });
-    
-    return { rootKlasifikacije, childrenMap };
-  };
-
   const getNazivNadklase = (sifraNadklase) => {
     const nadklasa = klasifikacije.find(k => k.sifra === sifraNadklase);
     return nadklasa ? nadklasa.naziv : sifraNadklase;
@@ -160,8 +325,16 @@ const Klasifikacije = () => {
     document.body.removeChild(link);
   }
 
+  // Flat view filtered klasifikacije
+  const filteredKlasifikacije = klasifikacije.filter(k =>
+    k.sifra.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    k.naziv.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
   if (loading) {
-    return <div>Učitavanje...</div>;
+    return <div className="flex items-center justify-center h-64">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+    </div>;
   }
 
   return (
@@ -175,7 +348,7 @@ const Klasifikacije = () => {
               onClick={() => setShowImportDialog(true)}
               className="bg-purple-600 text-white px-3 py-2 rounded hover:bg-purple-700 text-sm cursor-pointer"
             >
-              📥 Uvoz
+              Uvoz
             </button>
           )}
           <button
@@ -183,21 +356,21 @@ const Klasifikacije = () => {
             onClick={handleExcelClick}
             className="bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 text-sm cursor-pointer"
           >
-            📊 Excel
+            Excel
           </button>
           <button
             type="button"
             onClick={handleJsonClick}
             className="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700 text-sm cursor-pointer"
           >
-            📄 JSON
+            JSON
           </button>
           <button
             type="button"
             onClick={handlePdfClick}
             className="bg-red-600 text-white px-3 py-2 rounded hover:bg-red-700 text-sm cursor-pointer"
           >
-            📕 PDF
+            PDF
           </button>
           <button
             type="button"
@@ -220,15 +393,70 @@ const Klasifikacije = () => {
         optionalFields={optionalFields}
       />
 
-      {/* Search */}
-      <div className="mb-4">
+      {/* Controls */}
+      <div className="mb-4 flex flex-wrap gap-4 items-center">
+        {/* Search */}
         <input
           type="text"
           placeholder="Pretraži po šifri ili nazivu..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full md:w-1/3 px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="flex-1 min-w-[250px] max-w-md px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
+        
+        {/* View Mode Toggle */}
+        <div className="flex items-center bg-gray-100 rounded-lg p-1">
+          <button
+            onClick={() => setViewMode('tree')}
+            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+              viewMode === 'tree' 
+                ? 'bg-white text-blue-600 shadow-sm' 
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            Stablo
+          </button>
+          <button
+            onClick={() => setViewMode('flat')}
+            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+              viewMode === 'flat' 
+                ? 'bg-white text-blue-600 shadow-sm' 
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            Lista
+          </button>
+        </div>
+
+        {/* Expand/Collapse buttons - only in tree view */}
+        {viewMode === 'tree' && (
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={expandAll}
+              className="px-3 py-2 text-sm text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded border border-blue-300"
+              title="Raširi sve"
+            >
+              Raširi sve
+            </button>
+            <button
+              onClick={collapseAll}
+              className="px-3 py-2 text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-50 rounded border border-gray-300"
+              title="Skupi sve"
+            >
+              Skupi sve
+            </button>
+          </div>
+        )}
+
+        {/* Stats */}
+        <div className="text-sm text-gray-500">
+          Ukupno: <span className="font-semibold">{klasifikacije.length}</span> klasifikacija
+          {rootKlasifikacije.length > 0 && (
+            <span className="ml-2">
+              ({rootKlasifikacije.length} glavnih nivoa)
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Table */}
@@ -254,52 +482,77 @@ const Klasifikacije = () => {
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {filteredKlasifikacije.length === 0 ? (
-              <tr>
-                <td colSpan="5" className="px-6 py-4 text-center text-gray-500">
-                  Nema klasifikacija
-                </td>
-              </tr>
-            ) : (
-              filteredKlasifikacije.map((klasifikacija) => (
-                <tr key={klasifikacija.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                    {klasifikacija.sifra}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {klasifikacija.nadklasa && <span className="text-gray-400 mr-2">└─</span>}
-                    {klasifikacija.naziv}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {klasifikacija.nadklasa ? (
-                      <span>{klasifikacija.nadklasa} - {getNazivNadklase(klasifikacija.nadklasa)}</span>
-                    ) : (
-                      <span className="text-gray-400">-</span>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm">
-                    {klasifikacija.nadklasa ? (
-                      <span className="px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">Podklasa</span>
-                    ) : (
-                      <span className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded">Glavni nivo</span>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <button
-                      onClick={() => handleEdit(klasifikacija)}
-                      className="text-indigo-600 hover:text-indigo-900 mr-4"
-                    >
-                      Izmeni
-                    </button>
-                    <button
-                      onClick={() => handleDelete(klasifikacija.id)}
-                      className="text-red-600 hover:text-red-900"
-                    >
-                      Obriši
-                    </button>
+            {viewMode === 'tree' ? (
+              // Tree View
+              filteredRootKlasifikacije.length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="px-6 py-8 text-center text-gray-500">
+                    {searchTerm ? 'Nema rezultata pretrage' : 'Nema klasifikacija'}
                   </td>
                 </tr>
-              ))
+              ) : (
+                filteredRootKlasifikacije.map(klasifikacija => (
+                  <TreeNode
+                    key={klasifikacija.id}
+                    node={klasifikacija}
+                    childrenMap={childrenMap}
+                    level={0}
+                    expandedNodes={expandedNodes}
+                    toggleNode={toggleNode}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                    getNazivNadklase={getNazivNadklase}
+                  />
+                ))
+              )
+            ) : (
+              // Flat View
+              filteredKlasifikacije.length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="px-6 py-8 text-center text-gray-500">
+                    {searchTerm ? 'Nema rezultata pretrage' : 'Nema klasifikacija'}
+                  </td>
+                </tr>
+              ) : (
+                filteredKlasifikacije.map((klasifikacija) => (
+                  <tr key={klasifikacija.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                      {klasifikacija.sifra}
+                    </td>
+                    <td className="px-6 py-3 text-sm text-gray-900">
+                      {klasifikacija.naziv}
+                    </td>
+                    <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-500">
+                      {klasifikacija.nadklasa ? (
+                        <span>{klasifikacija.nadklasa} - {getNazivNadklase(klasifikacija.nadklasa)}</span>
+                      ) : (
+                        <span className="text-gray-400">-</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-3 whitespace-nowrap text-sm">
+                      {klasifikacija.nadklasa ? (
+                        <span className="px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded-full">Podklasa</span>
+                      ) : (
+                        <span className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded-full font-medium">Glavni nivo</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-3 whitespace-nowrap text-right text-sm font-medium">
+                      <button
+                        onClick={() => handleEdit(klasifikacija)}
+                        className="text-indigo-600 hover:text-indigo-900 mr-4"
+                      >
+                        Izmeni
+                      </button>
+                      <button
+                        onClick={() => handleDelete(klasifikacija.id)}
+                        className="text-red-600 hover:text-red-900"
+                      >
+                        Obriši
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )
             )}
           </tbody>
         </table>
@@ -358,6 +611,7 @@ const Klasifikacije = () => {
                   <option value="">-- Glavni nivo (bez nadklase) --</option>
                   {klasifikacije
                     .filter(k => k.id !== editingKlasifikacija?.id)
+                    .sort((a, b) => a.sifra.localeCompare(b.sifra))
                     .map(k => (
                       <option key={k.id} value={k.sifra}>
                         {k.sifra} - {k.naziv}
