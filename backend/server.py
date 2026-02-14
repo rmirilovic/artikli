@@ -1820,22 +1820,14 @@ async def import_klasifikacije_excel(
                     errors.append(f"Red {idx + 2}: Nedostaje šifra")
                     continue
                 
-                # Convert sifra to string
-                sifra_str = str(int(float(sifra))) if isinstance(sifra, (int, float)) else str(sifra)
+                existing = await db.klasifikacije.find_one({"sifra": sifra, "company_id": current_user['company_id']})
                 
-                existing = await db.klasifikacije.find_one({"sifra": sifra_str, "company_id": current_user['company_id']})
-                
-                # Get nadklasa value - convert to string if numeric
+                # Get nadklasa value as-is (already a string from Excel)
                 nadklasa_value = record.get('nadklasa')
-                if nadklasa_value is not None:
-                    if isinstance(nadklasa_value, (int, float)):
-                        nadklasa_value = str(int(float(nadklasa_value)))
-                    else:
-                        nadklasa_value = str(nadklasa_value) if nadklasa_value else None
                 
                 data = {
-                    "sifra": sifra_str,
-                    "naziv": str(record.get('naziv', '')),
+                    "sifra": sifra,
+                    "naziv": record.get('naziv', '') or '',
                     "nadklasa": nadklasa_value,
                 }
                 
