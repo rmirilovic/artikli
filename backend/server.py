@@ -718,6 +718,26 @@ async def import_artikli_excel(
     
     content = await file.read()
     
+    def parse_decimal(value, default=0.0):
+        """Parse decimal value, handling both . and , as decimal separators"""
+        if value is None or value == '':
+            return default
+        try:
+            if isinstance(value, (int, float)):
+                return float(value)
+            # Handle string with comma as decimal separator (Serbian format)
+            str_val = str(value).strip()
+            # Remove thousand separators (dots in Serbian format)
+            if ',' in str_val and '.' in str_val:
+                # Format like "1.500,50" - remove dots, replace comma with dot
+                str_val = str_val.replace('.', '').replace(',', '.')
+            elif ',' in str_val:
+                # Format like "1500,50" - just replace comma with dot
+                str_val = str_val.replace(',', '.')
+            return float(str_val) if str_val else default
+        except (ValueError, TypeError):
+            return default
+    
     try:
         import json as json_lib
         mapping = json_lib.loads(column_mapping) if column_mapping else {}
@@ -748,22 +768,29 @@ async def import_artikli_excel(
                     errors.append(f"Red {idx + 2}: Nedostaje šifra")
                     continue
                 
+                # Keep sifra as string (preserve leading zeros)
+                sifra_str = str(sifra) if sifra is not None else ''
+                
+                # Keep klasifikacija as string (preserve leading zeros)  
+                klasifikacija = record.get('klasifikacija')
+                klasifikacija_str = str(klasifikacija) if klasifikacija is not None and klasifikacija != '' else None
+                
                 artikal_data = {
-                    "sifra": str(sifra),
-                    "naziv": str(record.get('naziv', '')),
-                    "jedinica_mere": str(record.get('jedinica_mere', 'kom')),
-                    "nabavna_cena": float(record.get('nabavna_cena', 0) or 0),
-                    "prodajna_cena": float(record.get('prodajna_cena', 0) or 0),
-                    "kg_jm": float(record.get('kg_jm', 0) or 0),
-                    "kolicina_za_masu": float(record.get('kolicina_za_masu', 1) or 1),
-                    "svk": record.get('svk'),
-                    "opis": record.get('opis'),
-                    "klasifikacija": record.get('klasifikacija'),
+                    "sifra": sifra_str,
+                    "naziv": str(record.get('naziv', '') or ''),
+                    "jedinica_mere": str(record.get('jedinica_mere', 'kom') or 'kom'),
+                    "nabavna_cena": parse_decimal(record.get('nabavna_cena'), 0.0),
+                    "prodajna_cena": parse_decimal(record.get('prodajna_cena'), 0.0),
+                    "kg_jm": parse_decimal(record.get('kg_jm'), 0.0),
+                    "kolicina_za_masu": parse_decimal(record.get('kolicina_za_masu'), 1.0),
+                    "svk": str(record.get('svk')) if record.get('svk') else None,
+                    "opis": str(record.get('opis')) if record.get('opis') else None,
+                    "klasifikacija": klasifikacija_str,
                 }
                 
                 # Check if exists
                 existing = await db.artikli.find_one({
-                    "sifra": str(sifra),
+                    "sifra": sifra_str,
                     "company_id": current_user['company_id']
                 }, {"id": 1})
                 
