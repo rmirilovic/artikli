@@ -21,7 +21,14 @@ const DashboardLayout = ({ children }) => {
       {/* Header */}
       <header className="bg-white shadow-sm" data-testid="dashboard-header">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <h1 className="text-2xl font-bold text-gray-900">Mini ERP Sistem</h1>
+          <div className="flex items-center space-x-3">
+            <h1 className="text-2xl font-bold text-gray-900">Mini ERP Sistem</h1>
+            {companyName && (
+              <span className="text-lg font-semibold text-blue-600" data-testid="company-name-header">
+                - {companyName}
+              </span>
+            )}
+          </div>
           <div className="flex items-center space-x-4">
             <span className="text-sm text-gray-600" data-testid="user-email">
               {user?.email}
