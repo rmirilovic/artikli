@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const DashboardLayout = ({ children }) => {
-  const { user, logout, isSuperAdmin, isCompanyAdmin } = useAuth();
+  const { user, logout, isSuperAdmin, isCompanyAdmin, companyName } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
