@@ -276,6 +276,7 @@ const Artikli = () => {
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">JM</th>
               <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Nabavna cena</th>
               <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Prodajna cena</th>
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">PDV%</th>
               <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Kg/JM</th>
               <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Količina za masu</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">SVK</th>
@@ -285,7 +286,7 @@ const Artikli = () => {
           <tbody className="bg-white divide-y divide-gray-200">
             {filteredArtikli.length === 0 ? (
               <tr>
-                <td colSpan="9" className="px-6 py-4 text-center text-gray-500">
+                <td colSpan="10" className="px-6 py-4 text-center text-gray-500">
                   Nema artikala
                 </td>
               </tr>
@@ -297,6 +298,7 @@ const Artikli = () => {
                   <td className="px-6 py-4 whitespace-nowrap">{artikal.jedinica_mere}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-right">{formatCurrency(artikal.nabavna_cena || 0)}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-right">{formatCurrency(artikal.prodajna_cena || 0)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right">{formatPdv(artikal.pdv)}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-right">{formatCurrency(artikal.kg_jm || 0)}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-right">{formatCurrency(artikal.kolicina_za_masu || 1)}</td>
                   <td className="px-6 py-4 whitespace-nowrap">
